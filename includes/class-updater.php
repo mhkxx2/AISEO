@@ -70,8 +70,8 @@ class AISEO_GitHub_Updater {
         $info->name = 'AI SEO AutoFix';
         $info->slug = $slug;
         $info->version = $release['version'];
-        $info->author = 'AISEO';
-        $info->homepage = $release['html_url'];
+        $info->author = 'Mudassar Hussain';
+        $info->homepage = 'https://waflowz.com';
         $info->download_link = $release['zipball_url'];
         $info->sections = array(
             'description' => 'AI SEO AutoFix plugin updates from GitHub releases.',

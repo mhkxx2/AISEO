@@ -5,7 +5,9 @@ if (!defined('ABSPATH')) {
 
 class AISEO_LLM_Client {
     const OPENAI_DEFAULT_ENDPOINT = 'https://api.openai.com/v1/responses';
+    const OPENAI_DEFAULT_MODEL = 'gpt-4o-mini';
     const GEMINI_DEFAULT_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent';
+    const GEMINI_DEFAULT_MODEL = 'gemini-1.5-flash';
 
     private $settings;
 
@@ -36,22 +38,19 @@ class AISEO_LLM_Client {
             return array('ok' => false, 'error' => 'Missing OpenAI API key', 'provider' => 'openai');
         }
 
-        $model = trim((string) $this->get_setting('openai_model', ''));
+        $model = self::OPENAI_DEFAULT_MODEL;
         if (isset($options['model']) && $options['model'] !== '') {
             $model = (string) $options['model'];
         }
+        $model = trim($model);
         if ($model === '') {
             return array('ok' => false, 'error' => 'Missing OpenAI model', 'provider' => 'openai');
         }
 
-        $endpoint = trim((string) $this->get_setting('openai_endpoint', ''));
-        if ($endpoint === '' || stripos($endpoint, 'http') !== 0) {
-            $endpoint = self::OPENAI_DEFAULT_ENDPOINT;
-        }
-
-        $temperature = $this->get_numeric_option($options, 'temperature', $this->get_setting('llm_temperature', 0.2), 0, 2, 0.2);
-        $max_output_tokens = (int) $this->get_numeric_option($options, 'max_output_tokens', $this->get_setting('llm_max_output_tokens', 256), 1, 100000, 256);
-        $timeout = (int) $this->get_numeric_option($options, 'timeout', $this->get_setting('llm_timeout', 30), 5, 120, 30);
+        $endpoint = self::OPENAI_DEFAULT_ENDPOINT;
+        $temperature = $this->get_numeric_option($options, 'temperature', 0.2, 0, 2, 0.2);
+        $max_output_tokens = (int) $this->get_numeric_option($options, 'max_output_tokens', 256, 1, 100000, 256);
+        $timeout = (int) $this->get_numeric_option($options, 'timeout', 30, 5, 120, 30);
 
         $payload = array(
             'model' => $model,
@@ -83,23 +82,19 @@ class AISEO_LLM_Client {
             return array('ok' => false, 'error' => 'Missing Gemini API key', 'provider' => 'gemini');
         }
 
-        $model = trim((string) $this->get_setting('gemini_model', ''));
+        $model = self::GEMINI_DEFAULT_MODEL;
         if (isset($options['model']) && $options['model'] !== '') {
             $model = (string) $options['model'];
         }
-        $model = preg_replace('~^models/~i', '', $model);
+        $model = trim(preg_replace('~^models/~i', '', $model));
         if ($model === '') {
             return array('ok' => false, 'error' => 'Missing Gemini model', 'provider' => 'gemini');
         }
 
-        $endpoint = trim((string) $this->get_setting('gemini_endpoint', ''));
-        if ($endpoint === '' || stripos($endpoint, 'http') !== 0) {
-            $endpoint = sprintf(self::GEMINI_DEFAULT_ENDPOINT, rawurlencode($model));
-        }
-
-        $temperature = $this->get_numeric_option($options, 'temperature', $this->get_setting('llm_temperature', 0.2), 0, 2, 0.2);
-        $max_output_tokens = (int) $this->get_numeric_option($options, 'max_output_tokens', $this->get_setting('llm_max_output_tokens', 256), 1, 100000, 256);
-        $timeout = (int) $this->get_numeric_option($options, 'timeout', $this->get_setting('llm_timeout', 30), 5, 120, 30);
+        $endpoint = sprintf(self::GEMINI_DEFAULT_ENDPOINT, rawurlencode($model));
+        $temperature = $this->get_numeric_option($options, 'temperature', 0.2, 0, 2, 0.2);
+        $max_output_tokens = (int) $this->get_numeric_option($options, 'max_output_tokens', 256, 1, 100000, 256);
+        $timeout = (int) $this->get_numeric_option($options, 'timeout', 30, 5, 120, 30);
 
         $payload = array(
             'contents' => array(

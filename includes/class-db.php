@@ -26,9 +26,6 @@ class AISEO_DB {
         $issues = $this->table('aiseo_issues');
         $fixes = $this->table('aiseo_fixes');
         $settings = $this->table('aiseo_settings');
-        $keywords = $this->table('aiseo_keywords');
-        $serp_runs = $this->table('aiseo_serp_runs');
-        $serp_positions = $this->table('aiseo_serp_positions');
 
         $sql = "CREATE TABLE $properties (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -97,57 +94,6 @@ class AISEO_DB {
         ) $charset_collate;";
         dbDelta($sql);
 
-        $sql = "CREATE TABLE $keywords (
-            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-            keyword varchar(255) NOT NULL,
-            tag varchar(100) NULL,
-            engine varchar(20) NOT NULL DEFAULT 'google',
-            location varchar(255) NULL,
-            hl varchar(10) NULL,
-            gl varchar(10) NULL,
-            device varchar(20) NULL,
-            priority tinyint(3) unsigned NOT NULL DEFAULT 3,
-            track_freq varchar(10) NOT NULL DEFAULT 'weekly',
-            enabled tinyint(1) NOT NULL DEFAULT 1,
-            created_at datetime NOT NULL,
-            updated_at datetime NOT NULL,
-            PRIMARY KEY  (id),
-            KEY enabled (enabled),
-            KEY track_freq (track_freq)
-        ) $charset_collate;";
-        dbDelta($sql);
-
-        $sql = "CREATE TABLE $serp_runs (
-            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-            keyword_id bigint(20) unsigned NOT NULL,
-            run_date date NOT NULL,
-            status varchar(20) NOT NULL,
-            serpapi_search_id varchar(64) NULL,
-            raw_json longtext NULL,
-            created_at datetime NOT NULL,
-            updated_at datetime NOT NULL,
-            PRIMARY KEY  (id),
-            KEY keyword_id (keyword_id),
-            KEY run_date (run_date),
-            KEY status (status)
-        ) $charset_collate;";
-        dbDelta($sql);
-
-        $sql = "CREATE TABLE $serp_positions (
-            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-            run_id bigint(20) unsigned NOT NULL,
-            domain varchar(255) NOT NULL,
-            position smallint(5) unsigned NOT NULL,
-            url text NOT NULL,
-            title text NULL,
-            snippet text NULL,
-            created_at datetime NOT NULL,
-            PRIMARY KEY  (id),
-            KEY run_id (run_id),
-            KEY domain (domain),
-            KEY position (position)
-        ) $charset_collate;";
-        dbDelta($sql);
     }
 
     public function insert_issue($issue) {
@@ -263,9 +209,68 @@ class AISEO_DB {
         );
     }
 
+    public function get_gsc_properties($user_id, $limit = 100) {
+        $table = $this->table('aiseo_gsc_properties');
+        $limit = max(1, (int) $limit);
+        $sql = $this->wpdb->prepare(
+            "SELECT * FROM $table WHERE user_id = %d ORDER BY id ASC LIMIT %d",
+            (int) $user_id,
+            $limit
+        );
+        return $this->wpdb->get_results($sql, ARRAY_A);
+    }
+
+    public function get_first_gsc_property($user_id) {
+        $rows = $this->get_gsc_properties($user_id, 1);
+        if (empty($rows)) {
+            return null;
+        }
+        return $rows[0];
+    }
+
     public function get_issue($issue_id) {
         $table = $this->table('aiseo_issues');
         return $this->wpdb->get_row($this->wpdb->prepare("SELECT * FROM $table WHERE id = %d", (int) $issue_id), ARRAY_A);
+    }
+
+    public function get_open_issue_by_type_url($issue_type, $url) {
+        $table = $this->table('aiseo_issues');
+        $sql = $this->wpdb->prepare(
+            "SELECT * FROM $table WHERE issue_type = %s AND url = %s AND status IN ('new','open','pending') ORDER BY id DESC LIMIT 1",
+            sanitize_text_field($issue_type),
+            $url
+        );
+        return $this->wpdb->get_row($sql, ARRAY_A);
+    }
+
+    public function upsert_open_issue($issue) {
+        $issue_type = isset($issue['issue_type']) ? sanitize_text_field($issue['issue_type']) : '';
+        $url = isset($issue['url']) ? (string) $issue['url'] : '';
+        if ($issue_type === '' || $url === '') {
+            return 0;
+        }
+
+        $existing = $this->get_open_issue_by_type_url($issue_type, $url);
+        if ($existing) {
+            $update = array();
+            if (isset($issue['severity'])) {
+                $update['severity'] = max(1, min(5, (int) $issue['severity']));
+            }
+            if (isset($issue['recommended_fix_type'])) {
+                $update['recommended_fix_type'] = sanitize_text_field($issue['recommended_fix_type']);
+            }
+            if (isset($issue['status'])) {
+                $update['status'] = sanitize_text_field($issue['status']);
+            }
+            if (isset($issue['evidence'])) {
+                $update['evidence_json'] = AISEO_Utils::json_encode($issue['evidence']);
+            }
+            $update['updated_at'] = current_time('mysql');
+            $this->update_issue((int) $existing['id'], $update);
+            return (int) $existing['id'];
+        }
+
+        return (int) $this->insert_issue($issue);
     }
 
     public function update_issue($issue_id, $data) {
@@ -315,6 +320,38 @@ class AISEO_DB {
             $limit
         );
         return $this->wpdb->get_results($sql);
+    }
+
+    public function count_fixes_by_status($status) {
+        $table = $this->table('aiseo_fixes');
+        $sql = $this->wpdb->prepare("SELECT COUNT(*) FROM $table WHERE status = %s", sanitize_text_field($status));
+        return (int) $this->wpdb->get_var($sql);
+    }
+
+    public function bulk_approve_pending_fixes() {
+        $table = $this->table('aiseo_fixes');
+        return $this->wpdb->query("UPDATE $table SET status = 'approved', last_error = NULL WHERE status = 'pending'");
+    }
+
+    public function get_fix_for_issue_type($issue_id, $fix_type, $status = '') {
+        $table = $this->table('aiseo_fixes');
+        $issue_id = (int) $issue_id;
+        $fix_type = sanitize_text_field($fix_type);
+        if ($status !== '') {
+            $sql = $this->wpdb->prepare(
+                "SELECT * FROM $table WHERE issue_id = %d AND fix_type = %s AND status = %s ORDER BY id DESC LIMIT 1",
+                $issue_id,
+                $fix_type,
+                sanitize_text_field($status)
+            );
+        } else {
+            $sql = $this->wpdb->prepare(
+                "SELECT * FROM $table WHERE issue_id = %d AND fix_type = %s ORDER BY id DESC LIMIT 1",
+                $issue_id,
+                $fix_type
+            );
+        }
+        return $this->wpdb->get_row($sql, ARRAY_A);
     }
 
     public function get_fix_for_url($url, $fix_type) {

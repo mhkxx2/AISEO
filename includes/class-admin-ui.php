@@ -7,27 +7,21 @@ class AISEO_Admin_UI {
     private $issue_engine;
     private $fix_engine;
     private $db;
-    private $serp_tracker;
     private $llm;
 
-    public function __construct($issue_engine, $fix_engine, $db, $serp_tracker = null, $llm_client = null) {
+    public function __construct($issue_engine, $fix_engine, $db, $llm_client = null) {
         $this->issue_engine = $issue_engine;
         $this->fix_engine = $fix_engine;
         $this->db = $db;
-        $this->serp_tracker = $serp_tracker;
         $this->llm = $llm_client;
 
         add_action('admin_menu', array($this, 'register_menu'));
         add_action('admin_post_aiseo_run_daily', array($this, 'handle_run_daily'));
         add_action('admin_post_aiseo_save_settings', array($this, 'handle_save_settings'));
         add_action('admin_post_aiseo_approve_fix', array($this, 'handle_approve_fix'));
+        add_action('admin_post_aiseo_bulk_approve_fixes', array($this, 'handle_bulk_approve_fixes'));
         add_action('admin_post_aiseo_apply_fix', array($this, 'handle_apply_fix'));
         add_action('admin_post_aiseo_rollback_fix', array($this, 'handle_rollback_fix'));
-        add_action('admin_post_aiseo_serp_quota_sync', array($this, 'handle_serp_quota_sync'));
-        add_action('admin_post_aiseo_serp_run_daily', array($this, 'handle_serp_run_daily'));
-        add_action('admin_post_aiseo_serp_run_weekly', array($this, 'handle_serp_run_weekly'));
-        add_action('admin_post_aiseo_keyword_save', array($this, 'handle_keyword_save'));
-        add_action('admin_post_aiseo_keyword_delete', array($this, 'handle_keyword_delete'));
         add_action('admin_post_aiseo_llm_test', array($this, 'handle_llm_test'));
         add_action('admin_post_aiseo_llm_analyze_issue', array($this, 'handle_llm_analyze_issue'));
         add_action('admin_post_aiseo_llm_root_apply_fix', array($this, 'handle_llm_root_apply_fix'));
@@ -40,8 +34,6 @@ class AISEO_Admin_UI {
         add_menu_page('AI SEO AutoFix', 'AI SEO AutoFix', 'manage_options', 'aiseo-dashboard', array($this, 'render_dashboard'), 'dashicons-chart-area');
         add_submenu_page('aiseo-dashboard', 'Issues', 'Issues', 'manage_options', 'aiseo-issues', array($this, 'render_issues'));
         add_submenu_page('aiseo-dashboard', 'Fix Log', 'Fix Log', 'manage_options', 'aiseo-fixes', array($this, 'render_fixes'));
-        add_submenu_page('aiseo-dashboard', 'Keywords', 'Keywords', 'manage_options', 'aiseo-keywords', array($this, 'render_keywords'));
-        add_submenu_page('aiseo-dashboard', 'Rank Reports', 'Rank Reports', 'manage_options', 'aiseo-reports', array($this, 'render_reports'));
         add_submenu_page('aiseo-dashboard', 'Settings', 'Settings', 'manage_options', 'aiseo-settings', array($this, 'render_settings'));
     }
 
@@ -51,12 +43,6 @@ class AISEO_Admin_UI {
         }
         $counts = $this->db->get_issue_counts();
         $auto_fix = $this->get_settings_value('auto_fix', '0') === '1' ? 'On' : 'Off';
-
-        $quota_used = (int) get_option('aiseo_serp_quota_used', 0);
-        $quota_limit = (int) get_option('aiseo_serp_quota_limit', 0);
-        $quota_remaining = (int) get_option('aiseo_serp_quota_remaining', 0);
-        $quota_last_sync = get_option('aiseo_serp_quota_last_sync', '');
-        $quota_error = get_option('aiseo_serp_quota_error', '');
 
         echo '<div class="wrap">';
         echo '<h1>AI SEO AutoFix</h1>';
@@ -71,21 +57,6 @@ class AISEO_Admin_UI {
             echo '<li>No issues yet.</li>';
         }
         echo '</ul>';
-
-        echo '<h2>SERP Quota</h2>';
-        echo '<p>Used: <strong>' . esc_html($quota_used) . '</strong> / Limit: <strong>' . esc_html($quota_limit) . '</strong> / Remaining: <strong>' . esc_html($quota_remaining) . '</strong></p>';
-        if ($quota_last_sync) {
-            echo '<p>Last sync: ' . esc_html($quota_last_sync) . '</p>';
-        }
-        if ($quota_error) {
-            echo '<p style="color:#b32d2e;">' . esc_html($quota_error) . '</p>';
-        }
-
-        echo '<div style="margin-top:16px;">';
-        echo $this->simple_action_button('aiseo_serp_quota_sync', 'Sync SERP Quota');
-        echo $this->simple_action_button('aiseo_serp_run_daily', 'Run SERP Daily');
-        echo $this->simple_action_button('aiseo_serp_run_weekly', 'Run SERP Weekly');
-        echo '</div>';
 
         echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
         wp_nonce_field('aiseo_run_daily');
@@ -108,7 +79,7 @@ class AISEO_Admin_UI {
             echo '<div class="' . esc_attr($notice_class) . '"><p>' . esc_html($notice['message']) . '</p></div>';
         }
         echo '<table class="widefat striped"><thead><tr>';
-        echo '<th>ID</th><th>Type</th><th>Severity</th><th>Status</th><th>URL</th><th>Created</th><th>LLM</th><th>Actions</th>';
+        echo '<th>ID</th><th>Type</th><th>Severity</th><th>Impact</th><th>Status</th><th>URL</th><th>Created</th><th>Summary</th><th>LLM</th><th>Actions</th>';
         echo '</tr></thead><tbody>';
         if (!empty($issues)) {
             foreach ($issues as $issue) {
@@ -116,27 +87,37 @@ class AISEO_Admin_UI {
                 if (!empty($issue->evidence_json)) {
                     $evidence = AISEO_Utils::json_decode($issue->evidence_json);
                 }
+                $impact = isset($evidence['impact_score']) ? (int) $evidence['impact_score'] : 0;
+                $summary = isset($evidence['human_explanation']) ? (string) $evidence['human_explanation'] : '';
                 $llm_analysis = isset($evidence['llm_analysis']) && is_array($evidence['llm_analysis']) ? $evidence['llm_analysis'] : null;
                 $llm_summary = $this->format_llm_summary($llm_analysis);
+                if ($summary === '' && is_array($llm_analysis) && !empty($llm_analysis['explanation']['english'])) {
+                    $summary = (string) $llm_analysis['explanation']['english'];
+                }
+                if ($summary === '') {
+                    $summary = '-';
+                }
 
                 $actions = $this->issue_action_form('aiseo_llm_analyze_issue', 'LLM Analyze', (int) $issue->id);
                 if ($this->llm_root_power_enabled() && $this->llm_fix_ready($llm_analysis)) {
-                    $actions .= $this->issue_action_form('aiseo_llm_root_apply_fix', 'Root Apply Fix', (int) $issue->id);
+                    $actions .= $this->issue_action_form('aiseo_llm_root_apply_fix', 'Apply Now', (int) $issue->id);
                 }
 
                 echo '<tr>';
                 echo '<td>' . esc_html($issue->id) . '</td>';
                 echo '<td>' . esc_html($issue->issue_type) . '</td>';
                 echo '<td>' . esc_html($issue->severity) . '</td>';
+                echo '<td>' . esc_html($impact > 0 ? $impact : '-') . '</td>';
                 echo '<td>' . esc_html($issue->status) . '</td>';
                 echo '<td>' . esc_html($issue->url) . '</td>';
                 echo '<td>' . esc_html($issue->created_at) . '</td>';
+                echo '<td>' . esc_html($summary) . '</td>';
                 echo '<td>' . esc_html($llm_summary) . '</td>';
                 echo '<td>' . $actions . '</td>';
                 echo '</tr>';
             }
         } else {
-            echo '<tr><td colspan="8">No issues found.</td></tr>';
+            echo '<tr><td colspan="10">No issues found.</td></tr>';
         }
         echo '</tbody></table></div>';
     }
@@ -147,6 +128,10 @@ class AISEO_Admin_UI {
         }
         $fixes = $this->db->get_recent_fixes(50);
         echo '<div class="wrap"><h1>Fix Log</h1>';
+        $pending_count = $this->db->count_fixes_by_status('pending');
+        if ($pending_count > 0) {
+            echo '<p>Pending fixes: <strong>' . esc_html($pending_count) . '</strong> ' . $this->simple_action_button('aiseo_bulk_approve_fixes', 'Bulk Approve Pending') . '</p>';
+        }
         echo '<table class="widefat striped"><thead><tr>';
         echo '<th>ID</th><th>Type</th><th>URL</th><th>Status</th><th>Created</th><th>Applied By</th><th>Applied At</th><th>Rollback At</th><th>Actions</th>';
         echo '</tr></thead><tbody>';
@@ -167,185 +152,6 @@ class AISEO_Admin_UI {
         } else {
             echo '<tr><td colspan="9">No fixes found.</td></tr>';
         }
-        echo '</tbody></table></div>';
-    }
-
-    public function render_keywords() {
-        if (!current_user_can('manage_options')) {
-            return;
-        }
-        $edit_id = isset($_GET['edit']) ? (int) $_GET['edit'] : 0;
-        $edit_keyword = $edit_id ? $this->db->get_keyword($edit_id) : null;
-        $defaults = array(
-            'location' => $this->get_settings_value('serp_default_location', ''),
-            'hl' => $this->get_settings_value('serp_default_hl', ''),
-            'gl' => $this->get_settings_value('serp_default_gl', ''),
-            'device' => $this->get_settings_value('serp_default_device', 'desktop')
-        );
-
-        echo '<div class="wrap"><h1>Keywords</h1>';
-        echo '<h2>' . ($edit_keyword ? 'Edit Keyword' : 'Add Keyword') . '</h2>';
-        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
-        wp_nonce_field('aiseo_keyword_save');
-        echo '<input type="hidden" name="action" value="aiseo_keyword_save" />';
-        echo '<input type="hidden" name="keyword_id" value="' . esc_attr($edit_id) . '" />';
-        echo '<input type="hidden" name="engine" value="google" />';
-
-        $keyword_value = $edit_keyword ? $edit_keyword['keyword'] : '';
-        $tag_value = $edit_keyword ? $edit_keyword['tag'] : '';
-        $location_value = $edit_keyword ? $edit_keyword['location'] : $defaults['location'];
-        $hl_value = $edit_keyword ? $edit_keyword['hl'] : $defaults['hl'];
-        $gl_value = $edit_keyword ? $edit_keyword['gl'] : $defaults['gl'];
-        $device_value = $edit_keyword ? $edit_keyword['device'] : $defaults['device'];
-        $priority_value = $edit_keyword ? (int) $edit_keyword['priority'] : 3;
-        $track_freq_value = $edit_keyword ? $edit_keyword['track_freq'] : 'weekly';
-        $enabled_value = $edit_keyword ? (int) $edit_keyword['enabled'] : 1;
-
-        echo '<table class="form-table">';
-        echo '<tr><th scope="row">Keyword</th><td><input type="text" name="keyword" class="regular-text" value="' . esc_attr($keyword_value) . '" required></td></tr>';
-        echo '<tr><th scope="row">Tag</th><td><input type="text" name="tag" class="regular-text" value="' . esc_attr($tag_value) . '"></td></tr>';
-        echo '<tr><th scope="row">Location</th><td><input type="text" name="location" class="regular-text" value="' . esc_attr($location_value) . '"></td></tr>';
-        echo '<tr><th scope="row">Language (hl)</th><td><input type="text" name="hl" class="regular-text" value="' . esc_attr($hl_value) . '"></td></tr>';
-        echo '<tr><th scope="row">Country (gl)</th><td><input type="text" name="gl" class="regular-text" value="' . esc_attr($gl_value) . '"></td></tr>';
-        echo '<tr><th scope="row">Device</th><td><select name="device">';
-        echo '<option value="desktop" ' . selected('desktop', $device_value, false) . '>Desktop</option>';
-        echo '<option value="mobile" ' . selected('mobile', $device_value, false) . '>Mobile</option>';
-        echo '</select></td></tr>';
-        echo '<tr><th scope="row">Priority</th><td><select name="priority">';
-        for ($i = 1; $i <= 5; $i++) {
-            echo '<option value="' . $i . '" ' . selected($i, $priority_value, false) . '>' . $i . '</option>';
-        }
-        echo '</select></td></tr>';
-        echo '<tr><th scope="row">Tracking Frequency</th><td><select name="track_freq">';
-        echo '<option value="weekly" ' . selected('weekly', $track_freq_value, false) . '>Weekly</option>';
-        echo '<option value="daily" ' . selected('daily', $track_freq_value, false) . '>Daily</option>';
-        echo '</select></td></tr>';
-        echo '<tr><th scope="row">Enabled</th><td><label><input type="checkbox" name="enabled" value="1" ' . checked(1, $enabled_value, false) . '> Enable</label></td></tr>';
-        echo '</table>';
-
-        submit_button($edit_keyword ? 'Update Keyword' : 'Add Keyword');
-        echo '</form>';
-
-        $keywords = $this->db->get_keywords(array('enabled_only' => false, 'order' => 'priority_desc'));
-        echo '<h2>Keyword List</h2>';
-        echo '<table class="widefat striped"><thead><tr>';
-        echo '<th>ID</th><th>Keyword</th><th>Tag</th><th>Location</th><th>HL</th><th>GL</th><th>Device</th><th>Priority</th><th>Freq</th><th>Enabled</th><th>Actions</th>';
-        echo '</tr></thead><tbody>';
-        if (!empty($keywords)) {
-            foreach ($keywords as $row) {
-                $edit_link = admin_url('admin.php?page=aiseo-keywords&edit=' . (int) $row->id);
-                echo '<tr>';
-                echo '<td>' . esc_html($row->id) . '</td>';
-                echo '<td>' . esc_html($row->keyword) . '</td>';
-                echo '<td>' . esc_html($row->tag) . '</td>';
-                echo '<td>' . esc_html($row->location) . '</td>';
-                echo '<td>' . esc_html($row->hl) . '</td>';
-                echo '<td>' . esc_html($row->gl) . '</td>';
-                echo '<td>' . esc_html($row->device) . '</td>';
-                echo '<td>' . esc_html($row->priority) . '</td>';
-                echo '<td>' . esc_html($row->track_freq) . '</td>';
-                echo '<td>' . esc_html($row->enabled ? 'Yes' : 'No') . '</td>';
-                echo '<td>';
-                echo '<a class="button" href="' . esc_url($edit_link) . '">Edit</a> ';
-                echo $this->keyword_delete_form($row->id);
-                echo '</td>';
-                echo '</tr>';
-            }
-        } else {
-            echo '<tr><td colspan="11">No keywords found.</td></tr>';
-        }
-        echo '</tbody></table>';
-        echo '</div>';
-    }
-
-    public function render_reports() {
-        if (!current_user_can('manage_options')) {
-            return;
-        }
-        $keywords = $this->db->get_keywords(array('enabled_only' => false, 'order' => 'priority_desc'));
-        $target_domain = $this->get_settings_value('serp_target_domain', '');
-        if (!$target_domain) {
-            $target_domain = AISEO_Utils::site_domain();
-        }
-        $target_domain = AISEO_Utils::normalize_domain($target_domain);
-
-        echo '<div class="wrap"><h1>Rank Reports</h1>';
-        echo '<p>Target domain: <strong>' . esc_html($target_domain) . '</strong></p>';
-
-        echo '<table class="widefat striped"><thead><tr>';
-        echo '<th>Keyword</th><th>Tag</th><th>Latest Pos</th><th>Delta</th><th>URL</th><th>Title</th><th>Last Run</th><th>Status</th><th>Top Competitors</th>';
-        echo '</tr></thead><tbody>';
-
-        if (!empty($keywords)) {
-            foreach ($keywords as $keyword) {
-                $latest = $this->db->get_latest_run_for_keyword($keyword->id);
-                $latest_pos = null;
-                $prev_pos = null;
-                $latest_url = '';
-                $latest_title = '';
-                $status = '';
-                $run_date = '';
-                $competitors = '';
-
-                if ($latest) {
-                    $status = $latest['status'];
-                    $run_date = $latest['run_date'];
-                    $best = $this->db->get_best_position_for_run($latest['id'], $target_domain);
-                    if ($best) {
-                        $latest_pos = (int) $best['position'];
-                        $latest_url = $best['url'];
-                        $latest_title = $best['title'];
-                    }
-                    $prev = $this->db->get_previous_run_for_keyword($keyword->id, $latest['run_date']);
-                    if ($prev) {
-                        $prev_best = $this->db->get_best_position_for_run($prev['id'], $target_domain);
-                        if ($prev_best) {
-                            $prev_pos = (int) $prev_best['position'];
-                        }
-                    }
-
-                    if (!empty($latest['raw_json'])) {
-                        $raw = AISEO_Utils::json_decode($latest['raw_json']);
-                        if (!empty($raw['competitors']) && is_array($raw['competitors'])) {
-                            $names = array();
-                            foreach ($raw['competitors'] as $comp) {
-                                if (isset($comp['domain'])) {
-                                    $names[] = $comp['domain'] . '(' . (int) $comp['count'] . ')';
-                                }
-                            }
-                            $competitors = implode(', ', $names);
-                        }
-                    }
-                }
-
-                $delta = '';
-                if ($latest_pos !== null && $prev_pos !== null) {
-                    $diff = $prev_pos - $latest_pos;
-                    if ($diff > 0) {
-                        $delta = '+' . $diff;
-                    } elseif ($diff < 0) {
-                        $delta = (string) $diff;
-                    } else {
-                        $delta = '0';
-                    }
-                }
-
-                echo '<tr>';
-                echo '<td>' . esc_html($keyword->keyword) . '</td>';
-                echo '<td>' . esc_html($keyword->tag) . '</td>';
-                echo '<td>' . esc_html($latest_pos !== null ? $latest_pos : '—') . '</td>';
-                echo '<td>' . esc_html($delta !== '' ? $delta : '—') . '</td>';
-                echo '<td>' . esc_html($latest_url ? $latest_url : '—') . '</td>';
-                echo '<td>' . esc_html($latest_title ? $latest_title : '—') . '</td>';
-                echo '<td>' . esc_html($run_date ? $run_date : '—') . '</td>';
-                echo '<td>' . esc_html($status ? $status : '—') . '</td>';
-                echo '<td>' . esc_html($competitors ? $competitors : '—') . '</td>';
-                echo '</tr>';
-            }
-        } else {
-            echo '<tr><td colspan="9">No keywords found.</td></tr>';
-        }
-
         echo '</tbody></table></div>';
     }
 
@@ -399,11 +205,25 @@ class AISEO_Admin_UI {
         $gsc_auth = new AISEO_Auth();
         $gsc_tokens = $gsc_auth->get_tokens();
         $gsc_connected = !empty($gsc_tokens['access_token']);
+        $gsc_scope_warning = '';
+        if ($gsc_connected) {
+            $gsc_client_scope = new AISEO_GSC_Client($gsc_auth);
+            $scope_state = $gsc_client_scope->has_write_scope_from_tokens($gsc_tokens);
+            $scope_missing_flag = get_option('aiseo_gsc_write_scope_missing', '0') === '1';
+            if (($scope_state['known'] && empty($scope_state['has_write_scope'])) || $scope_missing_flag) {
+                $gsc_scope_warning = 'GSC token may not have write permission. Reconnect GSC to grant sitemap submit access.';
+            }
+        }
+        $gsc_primary_property = isset($settings['gsc_primary_property']) ? $settings['gsc_primary_property'] : '';
+        $gsc_properties = $this->db ? $this->db->get_gsc_properties(get_current_user_id(), 250) : array();
         $gsc_expires_at = '';
         if (!empty($gsc_tokens['created']) && !empty($gsc_tokens['expires_in'])) {
             $gsc_expires_at = gmdate('Y-m-d H:i:s', (int) $gsc_tokens['created'] + (int) $gsc_tokens['expires_in']);
         }
         $gsc_saved_count = $this->db ? $this->db->count_gsc_properties(get_current_user_id()) : 0;
+        if ($gsc_scope_warning !== '') {
+            echo '<div class="notice notice-warning"><p>' . esc_html($gsc_scope_warning) . '</p></div>';
+        }
 
         echo '<table class="form-table">';
         echo '<tr><th scope="row">Client ID</th><td><input type="text" name="gsc_client_id" class="regular-text" value="' . esc_attr($gsc_client_id) . '"></td></tr>';
@@ -418,10 +238,26 @@ class AISEO_Admin_UI {
                 echo ' (token expires: ' . esc_html($gsc_expires_at) . ' UTC)';
             }
             echo '<br>Saved properties: ' . esc_html($gsc_saved_count);
+            if ($gsc_scope_warning !== '') {
+                echo '<br><span style="color:#b32d2e;">' . esc_html($gsc_scope_warning) . '</span>';
+            }
         } else {
             echo '<strong>Not connected</strong>';
         }
         echo '</td></tr>';
+        echo '<tr><th scope="row">Primary Property</th><td><select name="gsc_primary_property">';
+        echo '<option value="">Select property</option>';
+        if (!empty($gsc_properties)) {
+            foreach ($gsc_properties as $prop) {
+                $prop_url = isset($prop['property_url']) ? $prop['property_url'] : '';
+                if ($prop_url === '') {
+                    continue;
+                }
+                echo '<option value="' . esc_attr($prop_url) . '" ' . selected($gsc_primary_property, $prop_url, false) . '>' . esc_html($prop_url) . '</option>';
+            }
+        }
+        echo '</select>';
+        echo '<p class="description">GSC detection aur sitemap submission ke liye required.</p></td></tr>';
         echo '</table>';
 
         if ($gsc_client_id && $gsc_client_secret) {
@@ -455,49 +291,13 @@ class AISEO_Admin_UI {
         echo '<tr><th scope="row">Current Version</th><td><strong>' . esc_html(defined('AISEO_AUTOFIX_VERSION') ? AISEO_AUTOFIX_VERSION : '') . '</strong></td></tr>';
         echo '</table>';
 
-        echo '<h2>SERP Tracking Settings</h2>';
-        $serp_api_key = isset($settings['serp_api_key']) ? $settings['serp_api_key'] : '';
-        $serp_target_domain = isset($settings['serp_target_domain']) ? $settings['serp_target_domain'] : '';
-        $serp_num_results = isset($settings['serp_num_results']) ? $settings['serp_num_results'] : '10';
-        $serp_daily_limit = isset($settings['serp_daily_limit']) ? (int) $settings['serp_daily_limit'] : 5;
-        $serp_rotation_mode = isset($settings['serp_rotation_mode']) ? $settings['serp_rotation_mode'] : '0';
-        $serp_rotation_limit = isset($settings['serp_rotation_limit']) ? (int) $settings['serp_rotation_limit'] : 8;
-        $serp_default_location = isset($settings['serp_default_location']) ? $settings['serp_default_location'] : '';
-        $serp_default_hl = isset($settings['serp_default_hl']) ? $settings['serp_default_hl'] : '';
-        $serp_default_gl = isset($settings['serp_default_gl']) ? $settings['serp_default_gl'] : '';
-        $serp_default_device = isset($settings['serp_default_device']) ? $settings['serp_default_device'] : 'desktop';
-
-        echo '<table class="form-table">';
-        echo '<tr><th scope="row">SerpApi Key</th><td><input type="text" name="serp_api_key" class="regular-text" value="' . esc_attr($serp_api_key) . '"></td></tr>';
-        echo '<tr><th scope="row">Target Domain</th><td><input type="text" name="serp_target_domain" class="regular-text" value="' . esc_attr($serp_target_domain) . '" placeholder="example.com"></td></tr>';
-        echo '<tr><th scope="row">Results per Search</th><td><select name="serp_num_results">';
-        echo '<option value="10" ' . selected('10', $serp_num_results, false) . '>10</option>';
-        echo '<option value="20" ' . selected('20', $serp_num_results, false) . '>20</option>';
-        echo '</select></td></tr>';
-        echo '<tr><th scope="row">Daily Limit</th><td><input type="number" min="1" name="serp_daily_limit" value="' . esc_attr($serp_daily_limit) . '"></td></tr>';
-        echo '<tr><th scope="row">Rotation Mode</th><td><label><input type="checkbox" name="serp_rotation_mode" value="1" ' . checked('1', $serp_rotation_mode, false) . '> Enable</label></td></tr>';
-        echo '<tr><th scope="row">Rotation Limit</th><td><input type="number" min="1" name="serp_rotation_limit" value="' . esc_attr($serp_rotation_limit) . '"></td></tr>';
-        echo '<tr><th scope="row">Default Location</th><td><input type="text" name="serp_default_location" class="regular-text" value="' . esc_attr($serp_default_location) . '"></td></tr>';
-        echo '<tr><th scope="row">Default Language (hl)</th><td><input type="text" name="serp_default_hl" class="regular-text" value="' . esc_attr($serp_default_hl) . '"></td></tr>';
-        echo '<tr><th scope="row">Default Country (gl)</th><td><input type="text" name="serp_default_gl" class="regular-text" value="' . esc_attr($serp_default_gl) . '"></td></tr>';
-        echo '<tr><th scope="row">Default Device</th><td><select name="serp_default_device">';
-        echo '<option value="desktop" ' . selected('desktop', $serp_default_device, false) . '>Desktop</option>';
-        echo '<option value="mobile" ' . selected('mobile', $serp_default_device, false) . '>Mobile</option>';
-        echo '</select></td></tr>';
-        echo '</table>';
-
         echo '<h2>LLM Settings</h2>';
         $llm_provider = isset($settings['llm_provider']) ? $settings['llm_provider'] : 'openai';
         $openai_api_key = isset($settings['openai_api_key']) ? $settings['openai_api_key'] : '';
-        $openai_model = isset($settings['openai_model']) ? $settings['openai_model'] : '';
-        $openai_endpoint = isset($settings['openai_endpoint']) ? $settings['openai_endpoint'] : '';
         $gemini_api_key = isset($settings['gemini_api_key']) ? $settings['gemini_api_key'] : '';
-        $gemini_model = isset($settings['gemini_model']) ? $settings['gemini_model'] : '';
-        $gemini_endpoint = isset($settings['gemini_endpoint']) ? $settings['gemini_endpoint'] : '';
-        $llm_temperature = isset($settings['llm_temperature']) ? $settings['llm_temperature'] : '0.2';
-        $llm_max_output_tokens = isset($settings['llm_max_output_tokens']) ? (int) $settings['llm_max_output_tokens'] : 256;
-        $llm_timeout = isset($settings['llm_timeout']) ? (int) $settings['llm_timeout'] : 30;
-        $llm_root_power = isset($settings['llm_root_power']) ? $settings['llm_root_power'] : '0';
+        $pagespeed_api_key = isset($settings['pagespeed_api_key']) ? $settings['pagespeed_api_key'] : '';
+        $ai_auto_apply = isset($settings['ai_auto_apply']) ? $settings['ai_auto_apply'] : (isset($settings['llm_root_power']) ? $settings['llm_root_power'] : '0');
+        $allow_override_yoast_meta = isset($settings['allow_override_existing_yoast_meta']) ? $settings['allow_override_existing_yoast_meta'] : '0';
 
         echo '<table class="form-table">';
         echo '<tr><th scope="row">Provider</th><td><select name="llm_provider">';
@@ -505,15 +305,44 @@ class AISEO_Admin_UI {
         echo '<option value="gemini" ' . selected('gemini', $llm_provider, false) . '>Gemini</option>';
         echo '</select></td></tr>';
         echo '<tr><th scope="row">OpenAI API Key</th><td><input type="text" name="openai_api_key" class="regular-text" value="' . esc_attr($openai_api_key) . '"></td></tr>';
-        echo '<tr><th scope="row">OpenAI Model</th><td><input type="text" name="openai_model" class="regular-text" value="' . esc_attr($openai_model) . '" placeholder="e.g. gpt-4o-mini"></td></tr>';
-        echo '<tr><th scope="row">OpenAI Endpoint</th><td><input type="text" name="openai_endpoint" class="regular-text" value="' . esc_attr($openai_endpoint) . '" placeholder="https://api.openai.com/v1/responses"></td></tr>';
         echo '<tr><th scope="row">Gemini API Key</th><td><input type="text" name="gemini_api_key" class="regular-text" value="' . esc_attr($gemini_api_key) . '"></td></tr>';
-        echo '<tr><th scope="row">Gemini Model</th><td><input type="text" name="gemini_model" class="regular-text" value="' . esc_attr($gemini_model) . '" placeholder="e.g. gemini-1.5-flash"></td></tr>';
-        echo '<tr><th scope="row">Gemini Endpoint</th><td><input type="text" name="gemini_endpoint" class="regular-text" value="' . esc_attr($gemini_endpoint) . '" placeholder="https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent"></td></tr>';
-        echo '<tr><th scope="row">Temperature</th><td><input type="number" step="0.1" min="0" max="2" name="llm_temperature" value="' . esc_attr($llm_temperature) . '"></td></tr>';
-        echo '<tr><th scope="row">Max Output Tokens</th><td><input type="number" min="1" name="llm_max_output_tokens" value="' . esc_attr($llm_max_output_tokens) . '"></td></tr>';
-        echo '<tr><th scope="row">Timeout (seconds)</th><td><input type="number" min="5" max="120" name="llm_timeout" value="' . esc_attr($llm_timeout) . '"></td></tr>';
-        echo '<tr><th scope="row">Root Power Apply</th><td><label><input type="checkbox" name="llm_root_power" value="1" ' . checked('1', $llm_root_power, false) . '> Enable (applies LLM fixes immediately)</label></td></tr>';
+        echo '<tr><th scope="row">PageSpeed API Key</th><td><input type="text" name="pagespeed_api_key" class="regular-text" value="' . esc_attr($pagespeed_api_key) . '">';
+        echo '<p class="description">Core Web Vitals checks ke liye required.</p></td></tr>';
+        echo '<tr><th scope="row">AI Auto-Apply</th><td><label><input type="checkbox" name="ai_auto_apply" value="1" ' . checked('1', $ai_auto_apply, false) . '> Enable (default off: approval first)</label></td></tr>';
+        echo '<tr><th scope="row">Override Existing Yoast Meta</th><td><label><input type="checkbox" name="allow_override_existing_yoast_meta" value="1" ' . checked('1', $allow_override_yoast_meta, false) . '> Allow AI to replace already-set Yoast title/meta description</label></td></tr>';
+        echo '</table>';
+
+        echo '<h2>Schema Settings</h2>';
+        $schema_enable_product = isset($settings['schema_enable_product']) ? $settings['schema_enable_product'] : '1';
+        $schema_enable_localbiz = isset($settings['schema_enable_localbiz']) ? $settings['schema_enable_localbiz'] : '1';
+        $localbiz_name = isset($settings['localbiz_name']) ? $settings['localbiz_name'] : '';
+        $localbiz_phone = isset($settings['localbiz_phone']) ? $settings['localbiz_phone'] : '';
+        $localbiz_street = isset($settings['localbiz_street']) ? $settings['localbiz_street'] : '';
+        $localbiz_city = isset($settings['localbiz_city']) ? $settings['localbiz_city'] : '';
+        $localbiz_region = isset($settings['localbiz_region']) ? $settings['localbiz_region'] : '';
+        $localbiz_postal_code = isset($settings['localbiz_postal_code']) ? $settings['localbiz_postal_code'] : '';
+        $localbiz_country = isset($settings['localbiz_country']) ? $settings['localbiz_country'] : '';
+        $localbiz_opening_hours = isset($settings['localbiz_opening_hours']) ? $settings['localbiz_opening_hours'] : '';
+        $localbiz_price_range = isset($settings['localbiz_price_range']) ? $settings['localbiz_price_range'] : '';
+        $localbiz_latitude = isset($settings['localbiz_latitude']) ? $settings['localbiz_latitude'] : '';
+        $localbiz_longitude = isset($settings['localbiz_longitude']) ? $settings['localbiz_longitude'] : '';
+        $localbiz_contact_slug = isset($settings['localbiz_contact_slug']) ? $settings['localbiz_contact_slug'] : 'contact';
+
+        echo '<table class="form-table">';
+        echo '<tr><th scope="row">Enable Product Schema</th><td><label><input type="checkbox" name="schema_enable_product" value="1" ' . checked('1', $schema_enable_product, false) . '> Enable</label></td></tr>';
+        echo '<tr><th scope="row">Enable LocalBusiness Schema</th><td><label><input type="checkbox" name="schema_enable_localbiz" value="1" ' . checked('1', $schema_enable_localbiz, false) . '> Enable</label></td></tr>';
+        echo '<tr><th scope="row">Business Name</th><td><input type="text" name="localbiz_name" class="regular-text" value="' . esc_attr($localbiz_name) . '"></td></tr>';
+        echo '<tr><th scope="row">Phone</th><td><input type="text" name="localbiz_phone" class="regular-text" value="' . esc_attr($localbiz_phone) . '"></td></tr>';
+        echo '<tr><th scope="row">Street Address</th><td><input type="text" name="localbiz_street" class="regular-text" value="' . esc_attr($localbiz_street) . '"></td></tr>';
+        echo '<tr><th scope="row">City</th><td><input type="text" name="localbiz_city" class="regular-text" value="' . esc_attr($localbiz_city) . '"></td></tr>';
+        echo '<tr><th scope="row">Region</th><td><input type="text" name="localbiz_region" class="regular-text" value="' . esc_attr($localbiz_region) . '"></td></tr>';
+        echo '<tr><th scope="row">Postal Code</th><td><input type="text" name="localbiz_postal_code" class="regular-text" value="' . esc_attr($localbiz_postal_code) . '"></td></tr>';
+        echo '<tr><th scope="row">Country Code</th><td><input type="text" name="localbiz_country" class="small-text" value="' . esc_attr($localbiz_country) . '" placeholder="PK"></td></tr>';
+        echo '<tr><th scope="row">Opening Hours</th><td><input type="text" name="localbiz_opening_hours" class="regular-text" value="' . esc_attr($localbiz_opening_hours) . '" placeholder="Mo-Fr 09:00-18:00"></td></tr>';
+        echo '<tr><th scope="row">Price Range</th><td><input type="text" name="localbiz_price_range" class="regular-text" value="' . esc_attr($localbiz_price_range) . '" placeholder="$$"></td></tr>';
+        echo '<tr><th scope="row">Latitude</th><td><input type="text" name="localbiz_latitude" class="regular-text" value="' . esc_attr($localbiz_latitude) . '" placeholder="24.8607"></td></tr>';
+        echo '<tr><th scope="row">Longitude</th><td><input type="text" name="localbiz_longitude" class="regular-text" value="' . esc_attr($localbiz_longitude) . '" placeholder="67.0011"></td></tr>';
+        echo '<tr><th scope="row">Contact Page Slug</th><td><input type="text" name="localbiz_contact_slug" class="regular-text" value="' . esc_attr($localbiz_contact_slug) . '" placeholder="contact"></td></tr>';
         echo '</table>';
 
         submit_button('Save Settings');
@@ -568,20 +397,10 @@ class AISEO_Admin_UI {
         $settings['yoast_integration'] = isset($_POST['yoast_integration']) ? '1' : '0';
         $settings['risk_tier'] = isset($_POST['risk_tier']) ? sanitize_text_field($_POST['risk_tier']) : 'safe';
 
-        $settings['serp_api_key'] = isset($_POST['serp_api_key']) ? sanitize_text_field($_POST['serp_api_key']) : '';
-        $settings['serp_target_domain'] = isset($_POST['serp_target_domain']) ? sanitize_text_field($_POST['serp_target_domain']) : '';
-        $settings['serp_num_results'] = isset($_POST['serp_num_results']) && $_POST['serp_num_results'] === '20' ? '20' : '10';
-        $settings['serp_daily_limit'] = isset($_POST['serp_daily_limit']) ? max(1, (int) $_POST['serp_daily_limit']) : 5;
-        $settings['serp_rotation_mode'] = isset($_POST['serp_rotation_mode']) ? '1' : '0';
-        $settings['serp_rotation_limit'] = isset($_POST['serp_rotation_limit']) ? max(1, (int) $_POST['serp_rotation_limit']) : 8;
-        $settings['serp_default_location'] = isset($_POST['serp_default_location']) ? sanitize_text_field($_POST['serp_default_location']) : '';
-        $settings['serp_default_hl'] = isset($_POST['serp_default_hl']) ? sanitize_text_field($_POST['serp_default_hl']) : '';
-        $settings['serp_default_gl'] = isset($_POST['serp_default_gl']) ? sanitize_text_field($_POST['serp_default_gl']) : '';
-        $settings['serp_default_device'] = isset($_POST['serp_default_device']) ? sanitize_text_field($_POST['serp_default_device']) : 'desktop';
-
         $settings['gsc_client_id'] = isset($_POST['gsc_client_id']) ? sanitize_text_field($_POST['gsc_client_id']) : '';
         $settings['gsc_client_secret'] = isset($_POST['gsc_client_secret']) ? sanitize_text_field($_POST['gsc_client_secret']) : '';
         $settings['gsc_redirect_uri'] = isset($_POST['gsc_redirect_uri']) ? esc_url_raw($_POST['gsc_redirect_uri']) : '';
+        $settings['gsc_primary_property'] = isset($_POST['gsc_primary_property']) ? sanitize_text_field($_POST['gsc_primary_property']) : '';
 
         $settings['github_repo'] = isset($_POST['github_repo']) ? sanitize_text_field($_POST['github_repo']) : '';
         $github_token_input = isset($_POST['github_token']) ? sanitize_text_field($_POST['github_token']) : '';
@@ -593,15 +412,25 @@ class AISEO_Admin_UI {
 
         $settings['llm_provider'] = isset($_POST['llm_provider']) && $_POST['llm_provider'] === 'gemini' ? 'gemini' : 'openai';
         $settings['openai_api_key'] = isset($_POST['openai_api_key']) ? sanitize_text_field($_POST['openai_api_key']) : '';
-        $settings['openai_model'] = isset($_POST['openai_model']) ? sanitize_text_field($_POST['openai_model']) : '';
-        $settings['openai_endpoint'] = isset($_POST['openai_endpoint']) ? esc_url_raw($_POST['openai_endpoint']) : '';
         $settings['gemini_api_key'] = isset($_POST['gemini_api_key']) ? sanitize_text_field($_POST['gemini_api_key']) : '';
-        $settings['gemini_model'] = isset($_POST['gemini_model']) ? sanitize_text_field($_POST['gemini_model']) : '';
-        $settings['gemini_endpoint'] = isset($_POST['gemini_endpoint']) ? esc_url_raw($_POST['gemini_endpoint']) : '';
-        $settings['llm_temperature'] = isset($_POST['llm_temperature']) ? max(0, min(2, (float) $_POST['llm_temperature'])) : 0.2;
-        $settings['llm_max_output_tokens'] = isset($_POST['llm_max_output_tokens']) ? max(1, (int) $_POST['llm_max_output_tokens']) : 256;
-        $settings['llm_timeout'] = isset($_POST['llm_timeout']) ? max(5, min(120, (int) $_POST['llm_timeout'])) : 30;
-        $settings['llm_root_power'] = isset($_POST['llm_root_power']) ? '1' : '0';
+        $settings['pagespeed_api_key'] = isset($_POST['pagespeed_api_key']) ? sanitize_text_field($_POST['pagespeed_api_key']) : '';
+        $settings['ai_auto_apply'] = isset($_POST['ai_auto_apply']) ? '1' : '0';
+        $settings['llm_root_power'] = $settings['ai_auto_apply'];
+        $settings['allow_override_existing_yoast_meta'] = isset($_POST['allow_override_existing_yoast_meta']) ? '1' : '0';
+        $settings['schema_enable_product'] = isset($_POST['schema_enable_product']) ? '1' : '0';
+        $settings['schema_enable_localbiz'] = isset($_POST['schema_enable_localbiz']) ? '1' : '0';
+        $settings['localbiz_name'] = isset($_POST['localbiz_name']) ? sanitize_text_field($_POST['localbiz_name']) : '';
+        $settings['localbiz_phone'] = isset($_POST['localbiz_phone']) ? sanitize_text_field($_POST['localbiz_phone']) : '';
+        $settings['localbiz_street'] = isset($_POST['localbiz_street']) ? sanitize_text_field($_POST['localbiz_street']) : '';
+        $settings['localbiz_city'] = isset($_POST['localbiz_city']) ? sanitize_text_field($_POST['localbiz_city']) : '';
+        $settings['localbiz_region'] = isset($_POST['localbiz_region']) ? sanitize_text_field($_POST['localbiz_region']) : '';
+        $settings['localbiz_postal_code'] = isset($_POST['localbiz_postal_code']) ? sanitize_text_field($_POST['localbiz_postal_code']) : '';
+        $settings['localbiz_country'] = isset($_POST['localbiz_country']) ? strtoupper(sanitize_text_field($_POST['localbiz_country'])) : '';
+        $settings['localbiz_opening_hours'] = isset($_POST['localbiz_opening_hours']) ? sanitize_text_field($_POST['localbiz_opening_hours']) : '';
+        $settings['localbiz_price_range'] = isset($_POST['localbiz_price_range']) ? sanitize_text_field($_POST['localbiz_price_range']) : '';
+        $settings['localbiz_latitude'] = isset($_POST['localbiz_latitude']) ? sanitize_text_field($_POST['localbiz_latitude']) : '';
+        $settings['localbiz_longitude'] = isset($_POST['localbiz_longitude']) ? sanitize_text_field($_POST['localbiz_longitude']) : '';
+        $settings['localbiz_contact_slug'] = isset($_POST['localbiz_contact_slug']) ? sanitize_title($_POST['localbiz_contact_slug']) : 'contact';
 
         update_option('aiseo_settings', $settings, true);
         wp_redirect(admin_url('admin.php?page=aiseo-settings&saved=1'));
@@ -616,6 +445,13 @@ class AISEO_Admin_UI {
         }
         $this->db->update_fix($fix_id, array('status' => 'approved', 'last_error' => null));
         wp_redirect(admin_url('admin.php?page=aiseo-fixes&approved=1'));
+        exit;
+    }
+
+    public function handle_bulk_approve_fixes() {
+        $this->guard('aiseo_bulk_approve_fixes');
+        $updated = (int) $this->db->bulk_approve_pending_fixes();
+        wp_redirect(admin_url('admin.php?page=aiseo-fixes&bulk_approved=' . $updated));
         exit;
     }
 
@@ -686,83 +522,6 @@ class AISEO_Admin_UI {
         exit;
     }
 
-    public function handle_serp_quota_sync() {
-        $this->guard('aiseo_serp_quota_sync');
-        if ($this->serp_tracker) {
-            $this->serp_tracker->run_quota_sync();
-        }
-        wp_redirect(admin_url('admin.php?page=aiseo-dashboard&quota=1'));
-        exit;
-    }
-
-    public function handle_serp_run_daily() {
-        $this->guard('aiseo_serp_run_daily');
-        if ($this->serp_tracker) {
-            $this->serp_tracker->run_daily();
-        }
-        wp_redirect(admin_url('admin.php?page=aiseo-reports&run=daily'));
-        exit;
-    }
-
-    public function handle_serp_run_weekly() {
-        $this->guard('aiseo_serp_run_weekly');
-        if ($this->serp_tracker) {
-            $this->serp_tracker->run_weekly();
-        }
-        wp_redirect(admin_url('admin.php?page=aiseo-reports&run=weekly'));
-        exit;
-    }
-
-    public function handle_keyword_save() {
-        $this->guard('aiseo_keyword_save');
-        $keyword_id = isset($_POST['keyword_id']) ? (int) $_POST['keyword_id'] : 0;
-        $keyword = isset($_POST['keyword']) ? sanitize_text_field($_POST['keyword']) : '';
-        $tag = isset($_POST['tag']) ? sanitize_text_field($_POST['tag']) : '';
-        $location = isset($_POST['location']) ? sanitize_text_field($_POST['location']) : '';
-        $hl = isset($_POST['hl']) ? sanitize_text_field($_POST['hl']) : '';
-        $gl = isset($_POST['gl']) ? sanitize_text_field($_POST['gl']) : '';
-        $device = isset($_POST['device']) ? sanitize_text_field($_POST['device']) : 'desktop';
-        $priority = isset($_POST['priority']) ? (int) $_POST['priority'] : 3;
-        $track_freq = isset($_POST['track_freq']) && $_POST['track_freq'] === 'daily' ? 'daily' : 'weekly';
-        $enabled = isset($_POST['enabled']) ? 1 : 0;
-
-        if (!$keyword) {
-            wp_die('Keyword is required');
-        }
-
-        $data = array(
-            'keyword' => $keyword,
-            'tag' => $tag,
-            'location' => $location,
-            'hl' => $hl,
-            'gl' => $gl,
-            'device' => $device,
-            'priority' => max(1, min(5, $priority)),
-            'track_freq' => $track_freq,
-            'enabled' => $enabled,
-            'engine' => 'google'
-        );
-
-        if ($keyword_id) {
-            $this->db->update_keyword($keyword_id, $data);
-        } else {
-            $this->db->insert_keyword($data);
-        }
-
-        wp_redirect(admin_url('admin.php?page=aiseo-keywords&saved=1'));
-        exit;
-    }
-
-    public function handle_keyword_delete() {
-        $this->guard('aiseo_keyword_delete');
-        $keyword_id = isset($_POST['keyword_id']) ? (int) $_POST['keyword_id'] : 0;
-        if ($keyword_id) {
-            $this->db->delete_keyword($keyword_id);
-        }
-        wp_redirect(admin_url('admin.php?page=aiseo-keywords&deleted=1'));
-        exit;
-    }
-
     public function handle_llm_test() {
         $this->guard('aiseo_llm_test');
         $prompt = isset($_POST['prompt']) ? sanitize_textarea_field(wp_unslash($_POST['prompt'])) : '';
@@ -820,7 +579,14 @@ class AISEO_Admin_UI {
         if (empty($result['ok'])) {
             $this->set_gsc_notice(false, 'GSC connect failed: ' . (isset($result['error']) ? $result['error'] : 'Unknown error'));
         } else {
-            $this->set_gsc_notice(true, 'Google Search Console connected.');
+            $scope_state = $gsc->has_write_scope_from_tokens(isset($result['tokens']) ? $result['tokens'] : array());
+            if (!empty($scope_state['known']) && empty($scope_state['has_write_scope'])) {
+                update_option('aiseo_gsc_write_scope_missing', '1', false);
+                $this->set_gsc_notice(false, 'GSC connected, but write scope missing. Reconnect and approve requested permissions.');
+            } else {
+                update_option('aiseo_gsc_write_scope_missing', '0', false);
+                $this->set_gsc_notice(true, 'Google Search Console connected.');
+            }
         }
 
         wp_redirect(admin_url('admin.php?page=aiseo-settings'));
@@ -831,6 +597,7 @@ class AISEO_Admin_UI {
         $this->guard('aiseo_gsc_disconnect');
         $gsc = new AISEO_GSC_Client(new AISEO_Auth());
         $gsc->revoke_tokens();
+        update_option('aiseo_gsc_write_scope_missing', '0', false);
         $this->set_gsc_notice(true, 'Google Search Console disconnected.');
         wp_redirect(admin_url('admin.php?page=aiseo-settings'));
         exit;
@@ -868,6 +635,20 @@ class AISEO_Admin_UI {
         }
 
         $count = $this->db ? $this->db->replace_gsc_properties(get_current_user_id(), $properties) : 0;
+        if ($count > 0) {
+            $settings = $this->get_settings();
+            $known = array();
+            foreach ($properties as $prop) {
+                if (!empty($prop['property_url'])) {
+                    $known[] = $prop['property_url'];
+                }
+            }
+            $primary = isset($settings['gsc_primary_property']) ? (string) $settings['gsc_primary_property'] : '';
+            if ($primary === '' || !in_array($primary, $known, true)) {
+                $settings['gsc_primary_property'] = isset($known[0]) ? $known[0] : '';
+                update_option('aiseo_settings', $settings, true);
+            }
+        }
         $this->set_gsc_notice(true, 'Fetched ' . (int) $count . ' properties.');
         wp_redirect(admin_url('admin.php?page=aiseo-settings'));
         exit;
@@ -927,7 +708,7 @@ class AISEO_Admin_UI {
     public function handle_llm_root_apply_fix() {
         $this->guard('aiseo_llm_root_apply_fix');
         if (!$this->llm_root_power_enabled()) {
-            wp_die('Root Power Apply is not enabled in settings.');
+            wp_die('AI Auto-Apply is disabled in settings.');
         }
 
         $issue_id = isset($_POST['issue_id']) ? (int) $_POST['issue_id'] : 0;
@@ -1020,16 +801,6 @@ class AISEO_Admin_UI {
         return $html;
     }
 
-    private function keyword_delete_form($keyword_id) {
-        $html = '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" style="display:inline-block;">';
-        $html .= wp_nonce_field('aiseo_keyword_delete', '_wpnonce', true, false);
-        $html .= '<input type="hidden" name="action" value="aiseo_keyword_delete" />';
-        $html .= '<input type="hidden" name="keyword_id" value="' . esc_attr($keyword_id) . '" />';
-        $html .= '<input type="submit" class="button button-link-delete" value="Delete" onclick="return confirm(\'Delete this keyword?\');" />';
-        $html .= '</form>';
-        return $html;
-    }
-
     private function simple_action_button($action, $label) {
         $html = '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" style="display:inline-block;margin-right:6px;">';
         $html .= wp_nonce_field($action, '_wpnonce', true, false);
@@ -1051,7 +822,7 @@ class AISEO_Admin_UI {
 
     private function format_llm_summary($analysis) {
         if (!is_array($analysis)) {
-            return '—';
+            return '-';
         }
         $fix = isset($analysis['recommended']['primary_fix_type']) ? (string) $analysis['recommended']['primary_fix_type'] : '';
         $confidence = isset($analysis['confidence']) ? (float) $analysis['confidence'] : null;
@@ -1066,7 +837,11 @@ class AISEO_Admin_UI {
     }
 
     private function llm_root_power_enabled() {
-        return $this->get_settings_value('llm_root_power', '0') === '1';
+        $mode = $this->get_settings_value('ai_auto_apply', '');
+        if ($mode === '') {
+            $mode = $this->get_settings_value('llm_root_power', '0');
+        }
+        return $mode === '1';
     }
 
     private function llm_fix_ready($analysis) {
@@ -1116,3 +891,4 @@ class AISEO_Admin_UI {
         return isset($settings[$key]) ? $settings[$key] : $default;
     }
 }
+

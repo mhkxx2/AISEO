@@ -11,6 +11,7 @@ class AISEO_GSC_Client {
     const TOKEN_URL = 'https://oauth2.googleapis.com/token';
     const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
     const API_BASE = 'https://www.googleapis.com/webmasters/v3';
+    const URL_INSPECTION_ENDPOINT = 'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect';
 
     public function __construct($auth) {
         $this->auth = $auth;
@@ -66,6 +67,60 @@ class AISEO_GSC_Client {
         return array('ok' => true, 'rows' => $rows);
     }
 
+    public function inspect_url($property, $url, $language = 'en-US') {
+        $property = (string) $property;
+        $url = (string) $url;
+        if ($property === '' || $url === '') {
+            return array('ok' => false, 'error' => 'Missing property or inspection URL');
+        }
+
+        $token = $this->get_access_token();
+        if (isset($token['error'])) {
+            return $token;
+        }
+
+        $body = array(
+            'inspectionUrl' => $url,
+            'siteUrl' => $property,
+            'languageCode' => $language
+        );
+
+        $resp = wp_remote_post(self::URL_INSPECTION_ENDPOINT, array(
+            'timeout' => 30,
+            'headers' => array(
+                'Authorization' => 'Bearer ' . $token['access_token'],
+                'Accept' => 'application/json',
+                'Content-Type' => 'application/json'
+            ),
+            'body' => wp_json_encode($body, JSON_UNESCAPED_SLASHES)
+        ));
+
+        $result = $this->handle_api_response($resp);
+        if (!$result['ok']) {
+            return $result;
+        }
+
+        $index_result = isset($result['data']['inspectionResult']['indexStatusResult']) && is_array($result['data']['inspectionResult']['indexStatusResult'])
+            ? $result['data']['inspectionResult']['indexStatusResult']
+            : array();
+
+        return array('ok' => true, 'inspection' => $index_result, 'raw' => $result['data']);
+    }
+
+    public function submit_sitemap($property, $sitemap_url) {
+        $property = (string) $property;
+        $sitemap_url = (string) $sitemap_url;
+        if ($property === '' || $sitemap_url === '') {
+            return array('ok' => false, 'error' => 'Missing property or sitemap URL');
+        }
+        $path = '/sites/' . rawurlencode($property) . '/sitemaps/' . rawurlencode($sitemap_url);
+        $resp = $this->api_put($path);
+        if (!$resp['ok']) {
+            return $resp;
+        }
+        return array('ok' => true);
+    }
+
     public function get_auth_url($state = '') {
         $settings = $this->get_settings();
         $client_id = isset($settings['gsc_client_id']) ? trim((string) $settings['gsc_client_id']) : '';
@@ -85,7 +140,7 @@ class AISEO_GSC_Client {
             'response_type' => 'code',
             'access_type' => 'offline',
             'prompt' => 'consent',
-            'scope' => 'https://www.googleapis.com/auth/webmasters.readonly'
+            'scope' => 'https://www.googleapis.com/auth/webmasters https://www.googleapis.com/auth/webmasters.readonly'
         );
         if ($state !== '') {
             $params['state'] = $state;
@@ -148,6 +203,24 @@ class AISEO_GSC_Client {
         return array('ok' => true);
     }
 
+    public function has_write_scope_from_tokens($tokens = null) {
+        if (!is_array($tokens)) {
+            $tokens = $this->auth->get_tokens();
+        }
+        $scope = '';
+        if (isset($tokens['scope']) && is_string($tokens['scope'])) {
+            $scope = trim($tokens['scope']);
+        }
+        if ($scope === '') {
+            return array('known' => false, 'has_write_scope' => false);
+        }
+
+        $parts = preg_split('/\s+/', strtolower($scope));
+        $parts = is_array($parts) ? $parts : array();
+        $has_write = in_array('https://www.googleapis.com/auth/webmasters', $parts, true);
+        return array('known' => true, 'has_write_scope' => $has_write);
+    }
+
     private function get_settings() {
         $settings = get_option('aiseo_settings', array());
         if (!is_array($settings)) {
@@ -189,6 +262,25 @@ class AISEO_GSC_Client {
                 'Content-Type' => 'application/json'
             ),
             'body' => wp_json_encode($body, JSON_UNESCAPED_SLASHES)
+        ));
+
+        return $this->handle_api_response($resp);
+    }
+
+    private function api_put($path) {
+        $token = $this->get_access_token();
+        if (isset($token['error'])) {
+            return $token;
+        }
+
+        $url = rtrim(self::API_BASE, '/') . $path;
+        $resp = wp_remote_request($url, array(
+            'method' => 'PUT',
+            'timeout' => 30,
+            'headers' => array(
+                'Authorization' => 'Bearer ' . $token['access_token'],
+                'Accept' => 'application/json'
+            )
         ));
 
         return $this->handle_api_response($resp);

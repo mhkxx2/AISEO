@@ -14,7 +14,6 @@ class AISEO_Plugin {
     public $yoast;
     public $scheduler;
     public $admin;
-    public $serp_tracker;
     public $llm;
     public $updater;
 
@@ -35,9 +34,8 @@ class AISEO_Plugin {
         $this->issue_engine = new AISEO_Issue_Engine($this->gsc, $this->db, $this->llm, $this->fix_engine);
         $this->updater = new AISEO_GitHub_Updater(AISEO_AUTOFIX_PATH . 'ai-seo-autofix.php');
         $this->yoast = new AISEO_Yoast_Integration($this->fix_engine);
-        $this->serp_tracker = new AISEO_Serp_Tracker($this->db);
-        $this->scheduler = new AISEO_Scheduler($this->issue_engine, $this->serp_tracker);
-        $this->admin = new AISEO_Admin_UI($this->issue_engine, $this->fix_engine, $this->db, $this->serp_tracker, $this->llm);
+        $this->scheduler = new AISEO_Scheduler($this->issue_engine);
+        $this->admin = new AISEO_Admin_UI($this->issue_engine, $this->fix_engine, $this->db, $this->llm);
     }
 
     public static function activate() {
