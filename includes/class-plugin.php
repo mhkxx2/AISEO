@@ -16,6 +16,7 @@ class AISEO_Plugin {
     public $admin;
     public $serp_tracker;
     public $llm;
+    public $updater;
 
     public static function instance() {
         if (!self::$instance) {
@@ -32,6 +33,7 @@ class AISEO_Plugin {
         $this->fix_engine = new AISEO_Fix_Engine($this->db);
         $this->llm = new AISEO_LLM_Client();
         $this->issue_engine = new AISEO_Issue_Engine($this->gsc, $this->db, $this->llm, $this->fix_engine);
+        $this->updater = new AISEO_GitHub_Updater(AISEO_AUTOFIX_PATH . 'ai-seo-autofix.php');
         $this->yoast = new AISEO_Yoast_Integration($this->fix_engine);
         $this->serp_tracker = new AISEO_Serp_Tracker($this->db);
         $this->scheduler = new AISEO_Scheduler($this->issue_engine, $this->serp_tracker);
