@@ -1,8 +1,8 @@
-﻿<?php
+<?php
 /**
  * Plugin Name: AI SEO AutoFix (GSC + Yoast Compatible)
  * Description: GSC-aware issue classifier and safe fix engine with Yoast integration.
- * Version: 0.1.0
+ * Version: 0.1.1
  * Author: Your Name
  * Text Domain: ai-seo-autofix
  * Requires at least: 6.0
@@ -13,7 +13,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('AISEO_AUTOFIX_VERSION', '0.1.0');
+define('AISEO_AUTOFIX_VERSION', '0.1.1');
 define('AISEO_AUTOFIX_PATH', plugin_dir_path(__FILE__));
 define('AISEO_AUTOFIX_URL', plugin_dir_url(__FILE__));
 
