@@ -25,11 +25,25 @@ class AISEO_LLM_Client {
             return array('ok' => false, 'error' => 'Prompt is empty');
         }
 
-        $provider = $this->normalize_provider(isset($options['provider']) ? $options['provider'] : $this->get_setting('llm_provider', 'openai'));
-        if ($provider === 'gemini') {
-            return $this->call_gemini($prompt, $options);
+        $preferred_provider = $this->normalize_provider(isset($options['provider']) ? $options['provider'] : $this->get_setting('llm_provider', 'openai'));
+        $provider = $this->resolve_provider_with_available_key($preferred_provider);
+        if ($provider === '') {
+            return array(
+                'ok' => false,
+                'error' => 'Missing LLM API key. Add OpenAI or Gemini API key in AI SEO AutoFix settings.',
+                'provider' => $preferred_provider
+            );
         }
-        return $this->call_openai($prompt, $options);
+
+        $call_options = is_array($options) ? $options : array();
+        if ($provider !== $preferred_provider && isset($call_options['model'])) {
+            unset($call_options['model']);
+        }
+
+        if ($provider === 'gemini') {
+            return $this->call_gemini($prompt, $call_options);
+        }
+        return $this->call_openai($prompt, $call_options);
     }
 
     private function call_openai($prompt, $options) {
@@ -247,6 +261,28 @@ class AISEO_LLM_Client {
             $provider = 'openai';
         }
         return $provider;
+    }
+
+    private function resolve_provider_with_available_key($provider) {
+        $provider = $this->normalize_provider($provider);
+        if ($this->provider_has_api_key($provider)) {
+            return $provider;
+        }
+
+        $fallback = ($provider === 'gemini') ? 'openai' : 'gemini';
+        if ($this->provider_has_api_key($fallback)) {
+            return $fallback;
+        }
+
+        return '';
+    }
+
+    private function provider_has_api_key($provider) {
+        $provider = $this->normalize_provider($provider);
+        if ($provider === 'gemini') {
+            return trim((string) $this->get_setting('gemini_api_key', '')) !== '';
+        }
+        return trim((string) $this->get_setting('openai_api_key', '')) !== '';
     }
 
     private function get_setting($key, $default = '') {

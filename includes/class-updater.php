@@ -194,6 +194,11 @@ class AISEO_GitHub_Updater {
     }
 
     private function get_repo() {
+        $code_repo = defined('AISEO_GITHUB_REPO') ? trim((string) AISEO_GITHUB_REPO) : '';
+        if ($code_repo !== '') {
+            return $code_repo;
+        }
+
         $settings = $this->get_settings();
         $repo = isset($settings['github_repo']) ? trim((string) $settings['github_repo']) : '';
         if ($repo === '' && isset($settings['github_owner']) && isset($settings['github_name'])) {
@@ -203,6 +208,11 @@ class AISEO_GitHub_Updater {
     }
 
     private function get_token() {
+        $code_token = defined('AISEO_GITHUB_TOKEN') ? trim((string) AISEO_GITHUB_TOKEN) : '';
+        if ($code_token !== '') {
+            return $code_token;
+        }
+
         $settings = $this->get_settings();
         return isset($settings['github_token']) ? trim((string) $settings['github_token']) : '';
     }

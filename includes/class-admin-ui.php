@@ -272,8 +272,9 @@ class AISEO_Admin_UI {
                 echo '<span style="color:#b32d2e;">GSC auth URL error: ' . esc_html(isset($auth_url['error']) ? $auth_url['error'] : 'unknown') . '</span>';
             }
             if ($gsc_connected) {
-                echo $this->simple_action_button('aiseo_gsc_fetch_properties', 'Fetch Properties');
-                echo $this->simple_action_button('aiseo_gsc_disconnect', 'Disconnect GSC');
+                // Keep settings form valid HTML: do not nest form tags inside the main settings form.
+                echo $this->simple_action_link('aiseo_gsc_fetch_properties', 'Fetch Properties');
+                echo $this->simple_action_link('aiseo_gsc_disconnect', 'Disconnect GSC');
             }
             echo '</div>';
         } else {
@@ -283,11 +284,21 @@ class AISEO_Admin_UI {
         echo '<h2>GitHub Updates</h2>';
         $github_repo = isset($settings['github_repo']) ? $settings['github_repo'] : '';
         $github_token = isset($settings['github_token']) ? $settings['github_token'] : '';
+        if ($github_repo === '' && defined('AISEO_GITHUB_REPO')) {
+            $github_repo = (string) AISEO_GITHUB_REPO;
+        }
+        $github_code_token_set = defined('AISEO_GITHUB_TOKEN') && trim((string) AISEO_GITHUB_TOKEN) !== '';
         echo '<table class="form-table">';
         echo '<tr><th scope="row">Repository</th><td><input type="text" name="github_repo" class="regular-text" value="' . esc_attr($github_repo) . '" placeholder="owner/repo">';
         echo '<p class="description">Example: mhkxx2/AISEO (private repo supported)</p></td></tr>';
         echo '<tr><th scope="row">Access Token</th><td><input type="password" name="github_token" class="regular-text" value="">';
-        echo '<p class="description">Leave blank to keep existing token. Token needs repo access for private repos.</p></td></tr>';
+        echo '<p class="description">Leave blank to keep existing token. Token needs repo access for private repos.</p>';
+        if ($github_code_token_set) {
+            echo '<p class="description"><strong>Code token active:</strong> Using <code>AISEO_GITHUB_TOKEN</code> from plugin code.</p>';
+        } elseif (!empty($github_token)) {
+            echo '<p class="description"><strong>Saved token active:</strong> Token stored in plugin settings.</p>';
+        }
+        echo '</td></tr>';
         echo '<tr><th scope="row">Current Version</th><td><strong>' . esc_html(defined('AISEO_AUTOFIX_VERSION') ? AISEO_AUTOFIX_VERSION : '') . '</strong></td></tr>';
         echo '</table>';
 
@@ -403,7 +414,7 @@ class AISEO_Admin_UI {
         $settings['gsc_primary_property'] = isset($_POST['gsc_primary_property']) ? sanitize_text_field($_POST['gsc_primary_property']) : '';
 
         $settings['github_repo'] = isset($_POST['github_repo']) ? sanitize_text_field($_POST['github_repo']) : '';
-        $github_token_input = isset($_POST['github_token']) ? sanitize_text_field($_POST['github_token']) : '';
+        $github_token_input = isset($_POST['github_token']) ? sanitize_text_field(wp_unslash($_POST['github_token'])) : '';
         if ($github_token_input !== '') {
             $settings['github_token'] = $github_token_input;
         } elseif (!isset($settings['github_token'])) {
@@ -411,9 +422,9 @@ class AISEO_Admin_UI {
         }
 
         $settings['llm_provider'] = isset($_POST['llm_provider']) && $_POST['llm_provider'] === 'gemini' ? 'gemini' : 'openai';
-        $settings['openai_api_key'] = isset($_POST['openai_api_key']) ? sanitize_text_field($_POST['openai_api_key']) : '';
-        $settings['gemini_api_key'] = isset($_POST['gemini_api_key']) ? sanitize_text_field($_POST['gemini_api_key']) : '';
-        $settings['pagespeed_api_key'] = isset($_POST['pagespeed_api_key']) ? sanitize_text_field($_POST['pagespeed_api_key']) : '';
+        $settings['openai_api_key'] = isset($_POST['openai_api_key']) ? sanitize_text_field(wp_unslash($_POST['openai_api_key'])) : '';
+        $settings['gemini_api_key'] = isset($_POST['gemini_api_key']) ? sanitize_text_field(wp_unslash($_POST['gemini_api_key'])) : '';
+        $settings['pagespeed_api_key'] = isset($_POST['pagespeed_api_key']) ? sanitize_text_field(wp_unslash($_POST['pagespeed_api_key'])) : '';
         $settings['ai_auto_apply'] = isset($_POST['ai_auto_apply']) ? '1' : '0';
         $settings['llm_root_power'] = $settings['ai_auto_apply'];
         $settings['allow_override_existing_yoast_meta'] = isset($_POST['allow_override_existing_yoast_meta']) ? '1' : '0';
@@ -807,6 +818,14 @@ class AISEO_Admin_UI {
         $html .= '<input type="hidden" name="action" value="' . esc_attr($action) . '" />';
         $html .= '<input type="submit" class="button" value="' . esc_attr($label) . '" />';
         $html .= '</form>';
+        return $html;
+    }
+
+    private function simple_action_link($action, $label) {
+        $url = wp_nonce_url(admin_url('admin-post.php?action=' . $action), $action);
+        $html = '<a class="button" href="' . esc_url($url) . '" style="display:inline-block;margin-right:6px;">';
+        $html .= esc_html($label);
+        $html .= '</a>';
         return $html;
     }
 

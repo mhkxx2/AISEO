@@ -2756,10 +2756,8 @@ class AISEO_Issue_Engine {
         if (!is_array($settings)) {
             return false;
         }
-        $provider = isset($settings['llm_provider']) ? strtolower((string) $settings['llm_provider']) : 'openai';
-        if ($provider === 'gemini') {
-            return !empty($settings['gemini_api_key']);
-        }
-        return !empty($settings['openai_api_key']);
+        $openai_key = isset($settings['openai_api_key']) ? trim((string) $settings['openai_api_key']) : '';
+        $gemini_key = isset($settings['gemini_api_key']) ? trim((string) $settings['gemini_api_key']) : '';
+        return ($openai_key !== '' || $gemini_key !== '');
     }
 }
