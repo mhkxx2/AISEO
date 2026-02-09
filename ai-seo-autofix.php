@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI SEO AutoFix (GSC + Yoast Compatible)
  * Description: GSC-aware issue classifier and safe fix engine with Yoast integration.
- * Version: 0.1.8
+ * Version: 0.1.9
  * Author: Mudassar Hussain
  * Author URI: https://waflowz.com
  * Text Domain: ai-seo-autofix
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('AISEO_AUTOFIX_VERSION', '0.1.8');
+define('AISEO_AUTOFIX_VERSION', '0.1.9');
 define('AISEO_AUTOFIX_PATH', plugin_dir_path(__FILE__));
 define('AISEO_AUTOFIX_URL', plugin_dir_url(__FILE__));
 
