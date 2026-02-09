@@ -22,6 +22,7 @@ class AISEO_Admin_UI {
         add_action('admin_post_aiseo_bulk_approve_fixes', array($this, 'handle_bulk_approve_fixes'));
         add_action('admin_post_aiseo_apply_fix', array($this, 'handle_apply_fix'));
         add_action('admin_post_aiseo_rollback_fix', array($this, 'handle_rollback_fix'));
+        add_action('admin_post_aiseo_reject_fix', array($this, 'handle_reject_fix'));
         add_action('admin_post_aiseo_llm_test', array($this, 'handle_llm_test'));
         add_action('admin_post_aiseo_llm_analyze_issue', array($this, 'handle_llm_analyze_issue'));
         add_action('admin_post_aiseo_llm_root_apply_fix', array($this, 'handle_llm_root_apply_fix'));
@@ -41,28 +42,271 @@ class AISEO_Admin_UI {
         if (!current_user_can('manage_options')) {
             return;
         }
+        $settings = $this->get_settings();
         $counts = $this->db->get_issue_counts();
-        $auto_fix = $this->get_settings_value('auto_fix', '0') === '1' ? 'On' : 'Off';
+        $total_issues = array_sum(array_map('intval', (array) $counts));
+        $applied_count = $this->db->count_fixes_by_status('applied');
+        $pending_count = $this->db->count_fixes_by_status('pending');
+        $issues = $this->db->get_recent_issues(60);
+        $fixes = $this->db->get_recent_fixes(40);
 
-        echo '<div class="wrap">';
-        echo '<h1>AI SEO AutoFix</h1>';
-        echo '<p>Status: Auto-fix is <strong>' . esc_html($auto_fix) . '</strong></p>';
-        echo '<h2>Issue Summary</h2>';
-        echo '<ul>';
-        if (!empty($counts)) {
-            foreach ($counts as $status => $count) {
-                echo '<li>' . esc_html($status) . ': ' . esc_html($count) . '</li>';
+        $auto_apply = isset($settings['ai_auto_apply']) ? $settings['ai_auto_apply'] : (isset($settings['llm_root_power']) ? $settings['llm_root_power'] : '0');
+        $auto_apply_label = $auto_apply === '1' ? 'On' : 'Off';
+
+        $gsc_auth = new AISEO_Auth();
+        $gsc_tokens = $gsc_auth->get_tokens();
+        $gsc_connected = !empty($gsc_tokens['access_token']);
+        $gsc_client_id = isset($settings['gsc_client_id']) ? $settings['gsc_client_id'] : '';
+        $gsc_client_secret = isset($settings['gsc_client_secret']) ? $settings['gsc_client_secret'] : '';
+        $gsc_connect_url = '';
+        if (!$gsc_connected && $gsc_client_id !== '' && $gsc_client_secret !== '') {
+            $state = wp_generate_password(12, false);
+            set_transient('aiseo_gsc_oauth_state', $state, 10 * MINUTE_IN_SECONDS);
+            $gsc_client = new AISEO_GSC_Client($gsc_auth);
+            $auth_url = $gsc_client->get_auth_url($state);
+            if (!empty($auth_url['ok']) && !empty($auth_url['url'])) {
+                $gsc_connect_url = (string) $auth_url['url'];
             }
-        } else {
-            echo '<li>No issues yet.</li>';
         }
-        echo '</ul>';
 
-        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
-        wp_nonce_field('aiseo_run_daily');
-        echo '<input type="hidden" name="action" value="aiseo_run_daily" />';
-        submit_button('Run GSC Daily Fetch Now');
-        echo '</form>';
+        $decay_count = 0;
+        $striking_issues = array();
+        foreach ($issues as $issue) {
+            if (!empty($issue->issue_type) && strtoupper((string) $issue->issue_type) === 'CONTENT_DECAY') {
+                $decay_count += 1;
+            }
+            if (!empty($issue->issue_type) && in_array(strtoupper((string) $issue->issue_type), array('STRIKING_DISTANCE_OPTIMIZATION', 'STRIKING_DISTANCE'), true)) {
+                $striking_issues[] = $issue;
+            }
+        }
+
+        $pending_fixes = array();
+        foreach ($fixes as $fix) {
+            if (isset($fix->status) && $fix->status === 'pending') {
+                $pending_fixes[] = $fix;
+            }
+        }
+
+        $avg_ctr_change = '-';
+        $psi_score = '-';
+
+        if ($this->issue_engine && method_exists($this->issue_engine, 'get_ctr_change_summary')) {
+            $ctr_summary = $this->issue_engine->get_ctr_change_summary(28);
+            if (!empty($ctr_summary['ok'])) {
+                $delta_pp = isset($ctr_summary['delta_pp']) ? (float) $ctr_summary['delta_pp'] : 0.0;
+                $avg_ctr_change = ($delta_pp >= 0 ? '+' : '') . number_format($delta_pp, 2) . ' pp';
+            }
+        }
+
+        if ($this->issue_engine && method_exists($this->issue_engine, 'get_pagespeed_score_snapshot')) {
+            $psi_snapshot = $this->issue_engine->get_pagespeed_score_snapshot(home_url('/'));
+            if (!empty($psi_snapshot['ok']) && isset($psi_snapshot['score'])) {
+                $psi_score = (string) $psi_snapshot['score'];
+            }
+        }
+
+        echo '<div class="wrap aiseo-dashboard">';
+        echo $this->render_dashboard_styles();
+
+        echo '<div class="aiseo-header">';
+        echo '<div class="aiseo-title-block">';
+        echo '<h1>AI SEO AutoFix</h1>';
+        echo '<p>Premium AI SEO Specialist for WordPress</p>';
+        echo '</div>';
+        echo '<div class="aiseo-header-actions">';
+        if ($gsc_connected) {
+            echo '<span class="aiseo-pill aiseo-pill--success"><span class="dashicons dashicons-yes"></span> GSC Connected</span>';
+        } else {
+            echo '<span class="aiseo-pill aiseo-pill--warning"><span class="dashicons dashicons-warning"></span> GSC Disconnected</span>';
+        }
+        echo '<span class="aiseo-pill"><span class="dashicons dashicons-admin-generic"></span> Auto-apply: ' . esc_html($auto_apply_label) . '</span>';
+        echo '</div>';
+        echo '</div>';
+
+        echo '<nav class="aiseo-tabs">';
+        echo '<a class="is-active" href="' . esc_url(admin_url('admin.php?page=aiseo-dashboard')) . '">Overview</a>';
+        echo '<a href="#aiseo-fix-log">Fix Log</a>';
+        echo '<a href="#aiseo-growth">Growth</a>';
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">Settings</a>';
+        echo '</nav>';
+
+        if ($decay_count > 0) {
+            echo '<div class="aiseo-banner aiseo-banner--warning">';
+            echo '<span class="dashicons dashicons-warning"></span>';
+            echo '<strong>Content Decay Alert:</strong> ' . esc_html($decay_count) . ' pages are losing traffic. Review and refresh now.';
+            echo '<a class="aiseo-link" href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">View issues</a>';
+            echo '</div>';
+        }
+
+        echo '<section id="aiseo-overview" class="aiseo-section">';
+        echo '<div class="aiseo-stat-grid">';
+        echo '<div class="aiseo-card aiseo-stat-card">';
+        echo '<div class="aiseo-stat-label">Total Issues Detected</div>';
+        echo '<div class="aiseo-stat-value">' . esc_html((string) $total_issues) . '</div>';
+        echo '<div class="aiseo-sparkline"></div>';
+        echo '</div>';
+        echo '<div class="aiseo-card aiseo-stat-card">';
+        echo '<div class="aiseo-stat-label">Fixes Applied (AI)</div>';
+        echo '<div class="aiseo-stat-value">' . esc_html((string) $applied_count) . '</div>';
+        echo '<div class="aiseo-sparkline"></div>';
+        echo '</div>';
+        echo '<div class="aiseo-card aiseo-stat-card">';
+        echo '<div class="aiseo-stat-label">Avg. CTR Change</div>';
+        echo '<div class="aiseo-stat-value">' . esc_html($avg_ctr_change) . '</div>';
+        echo '<div class="aiseo-sparkline"></div>';
+        echo '</div>';
+        echo '<div class="aiseo-card aiseo-stat-card">';
+        echo '<div class="aiseo-stat-label">PSI Performance Score</div>';
+        echo '<div class="aiseo-stat-value">' . esc_html($psi_score) . '</div>';
+        echo '<div class="aiseo-sparkline"></div>';
+        echo '</div>';
+        echo '</div>';
+
+        if (!$gsc_connected) {
+            echo '<div class="aiseo-card aiseo-cta">';
+            echo '<div>';
+            echo '<h3>Connect your Search Console</h3>';
+            echo '<p>Unlock automated fixes, striking distance insights, and CTR optimization.</p>';
+            echo '</div>';
+            if ($gsc_connect_url !== '') {
+                echo '<a class="aiseo-btn aiseo-btn--primary aiseo-btn--pulse" href="' . esc_url($gsc_connect_url) . '">Connect GSC</a>';
+            } else {
+                echo '<a class="aiseo-btn aiseo-btn--ghost" href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">Add GSC Credentials</a>';
+            }
+            echo '</div>';
+        }
+
+        echo '<div class="aiseo-card aiseo-progress">';
+        echo '<div class="aiseo-progress-header">';
+        echo '<span>Bulk Fix Progress</span>';
+        echo '<span>' . esc_html((string) max(0, $applied_count)) . ' applied / ' . esc_html((string) max(0, $pending_count)) . ' pending</span>';
+        echo '</div>';
+        $progress_total = max(1, $applied_count + $pending_count);
+        $progress_pct = min(100, (int) round(($applied_count / $progress_total) * 100));
+        echo '<div class="aiseo-progress-bar"><span style="width:' . esc_attr((string) $progress_pct) . '%"></span></div>';
+        echo '</div>';
+        echo '</section>';
+
+        echo '<section id="aiseo-fix-log" class="aiseo-section">';
+        echo '<div class="aiseo-section-header">';
+        echo '<h2>Actionable Fix List</h2>';
+        echo '<div class="aiseo-section-actions">';
+        echo '<span class="aiseo-pill">Pending: ' . esc_html((string) $pending_count) . '</span>';
+        echo '</div>';
+        echo '</div>';
+
+        echo '<div class="aiseo-card aiseo-table-card">';
+        if (!empty($pending_fixes)) {
+            echo '<table class="aiseo-table">';
+            echo '<thead><tr>';
+            echo '<th>Error Type</th><th>Affected URL</th><th>AI Recommendation</th><th>Actions</th>';
+            echo '</tr></thead><tbody>';
+            $row_count = 0;
+            foreach ($pending_fixes as $fix) {
+                if ($row_count >= 8) {
+                    break;
+                }
+                $issue = $this->db->get_issue((int) $fix->issue_id);
+                $issue_type = isset($issue['issue_type']) ? (string) $issue['issue_type'] : 'UNKNOWN';
+                $issue_url = isset($issue['url']) ? (string) $issue['url'] : (isset($fix->url) ? (string) $fix->url : '');
+                $action_snippet = $this->format_fix_recommendation($fix, $issue);
+
+                echo '<tr>';
+                echo '<td>' . $this->render_issue_badge($issue_type) . '</td>';
+                echo '<td><span class="aiseo-url">' . esc_html($issue_url !== '' ? $issue_url : '-') . '</span></td>';
+                echo '<td>' . $action_snippet . '</td>';
+                echo '<td class="aiseo-actions">';
+                echo $this->action_form_button('aiseo_approve_fix', 'Approve', (int) $fix->id, 'aiseo-btn aiseo-btn--success');
+                echo $this->action_form_button('aiseo_reject_fix', 'Reject', (int) $fix->id, 'aiseo-btn aiseo-btn--ghost');
+                echo '</td>';
+                echo '</tr>';
+                $row_count += 1;
+            }
+            echo '</tbody></table>';
+        } else {
+            echo '<div class="aiseo-empty">';
+            echo '<div class="aiseo-empty-illustration"></div>';
+            echo '<h3>All Good! Your site is healthy.</h3>';
+            echo '<p>No pending fixes right now. Keep an eye on GSC updates or run a fresh scan.</p>';
+            echo '</div>';
+        }
+        echo '</div>';
+        echo '</section>';
+
+        echo '<section id="aiseo-growth" class="aiseo-section">';
+        echo '<div class="aiseo-section-header">';
+        echo '<h2>Growth: Striking Distance Keywords</h2>';
+        echo '<span class="aiseo-pill aiseo-pill--warning">Page 2 Opportunities</span>';
+        echo '</div>';
+        echo '<div class="aiseo-card aiseo-table-card">';
+        if (!empty($striking_issues)) {
+            echo '<table class="aiseo-table">';
+            echo '<thead><tr>';
+            echo '<th>Keyword</th><th>Avg. Position</th><th>Impressions</th><th>URL</th><th></th>';
+            echo '</tr></thead><tbody>';
+            $count = 0;
+            foreach ($striking_issues as $issue) {
+                if ($count >= 8) {
+                    break;
+                }
+                $evidence = !empty($issue->evidence_json) ? AISEO_Utils::json_decode($issue->evidence_json) : array();
+                $keyword = isset($evidence['query']) ? (string) $evidence['query'] : '-';
+                $position = isset($evidence['avg_position']) ? number_format((float) $evidence['avg_position'], 1) : '-';
+                $impressions = isset($evidence['impressions_28d']) ? number_format((float) $evidence['impressions_28d']) : '-';
+                $url = isset($issue->url) ? (string) $issue->url : '-';
+                echo '<tr>';
+                echo '<td>' . esc_html($keyword) . '</td>';
+                echo '<td>' . esc_html($position) . '</td>';
+                echo '<td>' . esc_html($impressions) . '</td>';
+                echo '<td><span class="aiseo-url">' . esc_html($url) . '</span></td>';
+                echo '<td>' . $this->issue_action_form('aiseo_llm_analyze_issue', 'Boost Now', (int) $issue->id) . '</td>';
+                echo '</tr>';
+                $count += 1;
+            }
+            echo '</tbody></table>';
+        } elseif ($gsc_connected) {
+            echo '<div class="aiseo-skeleton">';
+            echo '<div class="aiseo-skeleton-line"></div>';
+            echo '<div class="aiseo-skeleton-line"></div>';
+            echo '<div class="aiseo-skeleton-line"></div>';
+            echo '</div>';
+        } else {
+            echo '<div class="aiseo-empty">';
+            echo '<div class="aiseo-empty-illustration"></div>';
+            echo '<h3>Connect GSC to unlock Growth insights.</h3>';
+            echo '<p>Striking distance keywords appear once Search Console is connected.</p>';
+            echo '</div>';
+        }
+        echo '</div>';
+        echo '</section>';
+
+        echo '<section id="aiseo-settings" class="aiseo-section">';
+        echo '<div class="aiseo-section-header">';
+        echo '<h2>Settings Snapshot</h2>';
+        echo '<a class="aiseo-link" href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">Manage settings</a>';
+        echo '</div>';
+        echo '<div class="aiseo-card aiseo-settings-card">';
+        echo '<div class="aiseo-setting-row">';
+        echo '<span>AI Auto-Apply</span>';
+        echo '<span class="aiseo-toggle ' . ($auto_apply === '1' ? 'is-on' : '') . '"></span>';
+        echo '</div>';
+        echo '<div class="aiseo-setting-row">';
+        echo '<span>Yoast Integration</span>';
+        echo '<span class="aiseo-toggle ' . (isset($settings['yoast_integration']) && $settings['yoast_integration'] === '1' ? 'is-on' : '') . '"></span>';
+        echo '</div>';
+        echo '<div class="aiseo-setting-row">';
+        echo '<span>GSC Connection</span>';
+        echo '<span class="aiseo-status ' . ($gsc_connected ? 'is-ok' : 'is-bad') . '">' . ($gsc_connected ? 'Connected' : 'Disconnected') . '</span>';
+        echo '</div>';
+        echo '</div>';
+        echo '</section>';
+
+        if ($pending_count > 0) {
+            echo '<div class="aiseo-fab">';
+            echo $this->simple_action_button('aiseo_bulk_approve_fixes', 'Bulk Approve');
+            echo '</div>';
+        }
+
         echo '</div>';
     }
 
@@ -70,16 +314,66 @@ class AISEO_Admin_UI {
         if (!current_user_can('manage_options')) {
             return;
         }
-        $issues = $this->db->get_recent_issues(50);
-        echo '<div class="wrap"><h1>Issues</h1>';
+        $issues = $this->db->get_recent_issues(80);
+        $filter = isset($_GET['filter']) ? sanitize_key((string) $_GET['filter']) : 'all';
+        $quick_wins = 0;
+        $decay = 0;
+        foreach ($issues as $issue) {
+            $type = strtoupper((string) $issue->issue_type);
+            if (in_array($type, array('STRIKING_DISTANCE_OPTIMIZATION', 'STRIKING_DISTANCE'), true)) {
+                $quick_wins += 1;
+            }
+            if ($type === 'CONTENT_DECAY') {
+                $decay += 1;
+            }
+        }
+
+        if ($filter === 'quick-wins') {
+            $issues = array_values(array_filter($issues, function ($issue) {
+                $type = strtoupper((string) $issue->issue_type);
+                return in_array($type, array('STRIKING_DISTANCE_OPTIMIZATION', 'STRIKING_DISTANCE'), true);
+            }));
+        } elseif ($filter === 'decay') {
+            $issues = array_values(array_filter($issues, function ($issue) {
+                return strtoupper((string) $issue->issue_type) === 'CONTENT_DECAY';
+            }));
+        }
+
+        echo '<div class="wrap aiseo-dashboard">';
+        echo $this->render_dashboard_styles();
+        echo '<div class="aiseo-header">';
+        echo '<div class="aiseo-title-block">';
+        echo '<h1>Issues</h1>';
+        echo '<p>All GSC and AI-detected site health issues.</p>';
+        echo '</div>';
+        echo '</div>';
+        echo '<nav class="aiseo-tabs">';
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-dashboard')) . '">Overview</a>';
+        echo '<a class="is-active" href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">Issues</a>';
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-fixes')) . '">Fix Log</a>';
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">Settings</a>';
+        echo '</nav>';
+
+        echo '<div class="aiseo-section">';
+        echo '<div class="aiseo-section-header">';
+        echo '<h2>Filters</h2>';
+        echo '</div>';
+        echo '<div class="aiseo-filter-row">';
+        echo '<a class="aiseo-pill ' . ($filter === 'all' ? 'aiseo-pill--success' : '') . '" href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">All Issues</a>';
+        echo '<a class="aiseo-pill ' . ($filter === 'quick-wins' ? 'aiseo-pill--warning' : '') . '" href="' . esc_url(admin_url('admin.php?page=aiseo-issues&filter=quick-wins')) . '">Quick Wins (' . esc_html((string) $quick_wins) . ')</a>';
+        echo '<a class="aiseo-pill ' . ($filter === 'decay' ? 'aiseo-pill--warning' : '') . '" href="' . esc_url(admin_url('admin.php?page=aiseo-issues&filter=decay')) . '">Content Decay (' . esc_html((string) $decay) . ')</a>';
+        echo '</div>';
+        echo '</div>';
+
         $notice = get_transient('aiseo_llm_issue_notice');
         if ($notice && is_array($notice)) {
             delete_transient('aiseo_llm_issue_notice');
             $notice_class = !empty($notice['ok']) ? 'notice notice-success' : 'notice notice-error';
             echo '<div class="' . esc_attr($notice_class) . '"><p>' . esc_html($notice['message']) . '</p></div>';
         }
-        echo '<table class="widefat striped"><thead><tr>';
-        echo '<th>ID</th><th>Type</th><th>Severity</th><th>Impact</th><th>Status</th><th>URL</th><th>Created</th><th>Summary</th><th>LLM</th><th>Actions</th>';
+        echo '<div class="aiseo-card aiseo-table-card">';
+        echo '<table class="aiseo-table"><thead><tr>';
+        echo '<th>Error Type</th><th>URL</th><th>AI Recommendation</th><th>Impact</th><th>Status</th><th>Actions</th>';
         echo '</tr></thead><tbody>';
         if (!empty($issues)) {
             foreach ($issues as $issue) {
@@ -88,15 +382,7 @@ class AISEO_Admin_UI {
                     $evidence = AISEO_Utils::json_decode($issue->evidence_json);
                 }
                 $impact = isset($evidence['impact_score']) ? (int) $evidence['impact_score'] : 0;
-                $summary = isset($evidence['human_explanation']) ? (string) $evidence['human_explanation'] : '';
                 $llm_analysis = isset($evidence['llm_analysis']) && is_array($evidence['llm_analysis']) ? $evidence['llm_analysis'] : null;
-                $llm_summary = $this->format_llm_summary($llm_analysis);
-                if ($summary === '' && is_array($llm_analysis) && !empty($llm_analysis['explanation']['english'])) {
-                    $summary = (string) $llm_analysis['explanation']['english'];
-                }
-                if ($summary === '') {
-                    $summary = '-';
-                }
 
                 $actions = $this->issue_action_form('aiseo_llm_analyze_issue', 'LLM Analyze', (int) $issue->id);
                 if ($this->llm_root_power_enabled() && $this->llm_fix_ready($llm_analysis)) {
@@ -104,22 +390,24 @@ class AISEO_Admin_UI {
                 }
 
                 echo '<tr>';
-                echo '<td>' . esc_html($issue->id) . '</td>';
-                echo '<td>' . esc_html($issue->issue_type) . '</td>';
-                echo '<td>' . esc_html($issue->severity) . '</td>';
-                echo '<td>' . esc_html($impact > 0 ? $impact : '-') . '</td>';
-                echo '<td>' . esc_html($issue->status) . '</td>';
-                echo '<td>' . esc_html($issue->url) . '</td>';
-                echo '<td>' . esc_html($issue->created_at) . '</td>';
-                echo '<td>' . esc_html($summary) . '</td>';
-                echo '<td>' . esc_html($llm_summary) . '</td>';
-                echo '<td>' . $actions . '</td>';
+                echo '<td>' . $this->render_issue_badge((string) $issue->issue_type) . '</td>';
+                echo '<td><span class="aiseo-url">' . esc_html((string) $issue->url) . '</span></td>';
+                echo '<td>' . $this->format_issue_recommendation($issue) . '</td>';
+                echo '<td>' . esc_html($impact > 0 ? (string) $impact : '-') . '</td>';
+                echo '<td>' . $this->render_status_badge((string) $issue->status) . '</td>';
+                echo '<td class="aiseo-actions">' . $actions . '</td>';
                 echo '</tr>';
             }
         } else {
-            echo '<tr><td colspan="10">No issues found.</td></tr>';
+            echo '<tr><td colspan="6">';
+            echo '<div class="aiseo-empty">';
+            echo '<div class="aiseo-empty-illustration"></div>';
+            echo '<h3>All Good! Your site is healthy.</h3>';
+            echo '<p>No issues detected for this filter.</p>';
+            echo '</div>';
+            echo '</td></tr>';
         }
-        echo '</tbody></table></div>';
+        echo '</tbody></table></div></div>';
     }
 
     public function render_fixes() {
@@ -127,32 +415,56 @@ class AISEO_Admin_UI {
             return;
         }
         $fixes = $this->db->get_recent_fixes(50);
-        echo '<div class="wrap"><h1>Fix Log</h1>';
+        echo '<div class="wrap aiseo-dashboard">';
+        echo $this->render_dashboard_styles();
+        echo '<div class="aiseo-header">';
+        echo '<div class="aiseo-title-block">';
+        echo '<h1>Fix Log</h1>';
+        echo '<p>Track applied, pending, and failed fixes.</p>';
+        echo '</div>';
+        echo '</div>';
+        echo '<nav class="aiseo-tabs">';
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-dashboard')) . '">Overview</a>';
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">Issues</a>';
+        echo '<a class="is-active" href="' . esc_url(admin_url('admin.php?page=aiseo-fixes')) . '">Fix Log</a>';
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">Settings</a>';
+        echo '</nav>';
+
         $pending_count = $this->db->count_fixes_by_status('pending');
         if ($pending_count > 0) {
-            echo '<p>Pending fixes: <strong>' . esc_html($pending_count) . '</strong> ' . $this->simple_action_button('aiseo_bulk_approve_fixes', 'Bulk Approve Pending') . '</p>';
+            echo '<div class="aiseo-banner aiseo-banner--warning">';
+            echo '<span class="dashicons dashicons-warning"></span>';
+            echo '<strong>Pending fixes:</strong> ' . esc_html($pending_count) . ' awaiting review.';
+            echo $this->simple_action_button('aiseo_bulk_approve_fixes', 'Bulk Approve');
+            echo '</div>';
         }
-        echo '<table class="widefat striped"><thead><tr>';
-        echo '<th>ID</th><th>Type</th><th>URL</th><th>Status</th><th>Created</th><th>Applied By</th><th>Applied At</th><th>Rollback At</th><th>Actions</th>';
+        echo '<div class="aiseo-card aiseo-table-card">';
+        echo '<table class="aiseo-table"><thead><tr>';
+        echo '<th>Fix Type</th><th>URL</th><th>Recommendation</th><th>Status</th><th>Created</th><th>Actions</th>';
         echo '</tr></thead><tbody>';
         if (!empty($fixes)) {
             foreach ($fixes as $fix) {
+                $issue = $this->db->get_issue((int) $fix->issue_id);
+                $recommendation = $this->format_fix_recommendation($fix, $issue);
                 echo '<tr>';
-                echo '<td>' . esc_html($fix->id) . '</td>';
-                echo '<td>' . esc_html($fix->fix_type) . '</td>';
-                echo '<td>' . esc_html($fix->url) . '</td>';
-                echo '<td>' . esc_html($fix->status) . '</td>';
-                echo '<td>' . esc_html($fix->created_at) . '</td>';
-                echo '<td>' . esc_html($fix->applied_by) . '</td>';
-                echo '<td>' . esc_html($fix->applied_at) . '</td>';
-                echo '<td>' . esc_html($fix->rollback_at) . '</td>';
-                echo '<td>' . $this->render_fix_actions($fix) . '</td>';
+                echo '<td>' . $this->render_status_badge((string) $fix->fix_type) . '</td>';
+                echo '<td><span class="aiseo-url">' . esc_html((string) $fix->url) . '</span></td>';
+                echo '<td>' . $recommendation . '</td>';
+                echo '<td>' . $this->render_status_badge((string) $fix->status) . '</td>';
+                echo '<td>' . esc_html((string) $fix->created_at) . '</td>';
+                echo '<td class="aiseo-actions">' . $this->render_fix_actions($fix) . '</td>';
                 echo '</tr>';
             }
         } else {
-            echo '<tr><td colspan="9">No fixes found.</td></tr>';
+            echo '<tr><td colspan="6">';
+            echo '<div class="aiseo-empty">';
+            echo '<div class="aiseo-empty-illustration"></div>';
+            echo '<h3>No fixes yet.</h3>';
+            echo '<p>Once fixes are approved or applied, they will appear here.</p>';
+            echo '</div>';
+            echo '</td></tr>';
         }
-        echo '</tbody></table></div>';
+        echo '</tbody></table></div></div>';
     }
 
     public function render_settings() {
@@ -463,6 +775,17 @@ class AISEO_Admin_UI {
         $this->guard('aiseo_bulk_approve_fixes');
         $updated = (int) $this->db->bulk_approve_pending_fixes();
         wp_redirect(admin_url('admin.php?page=aiseo-fixes&bulk_approved=' . $updated));
+        exit;
+    }
+
+    public function handle_reject_fix() {
+        $this->guard('aiseo_reject_fix');
+        $fix_id = isset($_POST['fix_id']) ? (int) $_POST['fix_id'] : 0;
+        if (!$fix_id) {
+            wp_die('Missing fix_id');
+        }
+        $this->db->update_fix($fix_id, array('status' => 'rejected', 'last_error' => null));
+        wp_redirect(admin_url('admin.php?page=aiseo-dashboard&rejected=1'));
         exit;
     }
 
@@ -791,12 +1114,14 @@ class AISEO_Admin_UI {
         }
 
         if ($status === 'pending') {
-            $html .= $this->action_form('aiseo_approve_fix', 'Approve', $id);
-            $html .= $this->action_form('aiseo_apply_fix', 'Apply', $id);
+            $html .= $this->action_form_button('aiseo_approve_fix', 'Approve', $id, 'aiseo-btn aiseo-btn--success');
+            $html .= $this->action_form_button('aiseo_apply_fix', 'Apply', $id, 'aiseo-btn aiseo-btn--primary');
+            $html .= $this->action_form_button('aiseo_reject_fix', 'Reject', $id, 'aiseo-btn aiseo-btn--ghost');
         } elseif ($status === 'approved') {
-            $html .= $this->action_form('aiseo_apply_fix', 'Apply', $id);
+            $html .= $this->action_form_button('aiseo_apply_fix', 'Apply', $id, 'aiseo-btn aiseo-btn--primary');
+            $html .= $this->action_form_button('aiseo_reject_fix', 'Reject', $id, 'aiseo-btn aiseo-btn--ghost');
         } elseif ($status === 'applied') {
-            $html .= $this->action_form('aiseo_rollback_fix', 'Rollback', $id);
+            $html .= $this->action_form_button('aiseo_rollback_fix', 'Rollback', $id, 'aiseo-btn aiseo-btn--ghost');
         }
 
         return $html;
@@ -837,6 +1162,291 @@ class AISEO_Admin_UI {
         $html .= '<input type="submit" class="button" value="' . esc_attr($label) . '" />';
         $html .= '</form>';
         return $html;
+    }
+
+    private function action_form_button($action, $label, $fix_id, $class) {
+        $html = '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="aiseo-inline">';
+        $html .= wp_nonce_field($action, '_wpnonce', true, false);
+        $html .= '<input type="hidden" name="action" value="' . esc_attr($action) . '" />';
+        $html .= '<input type="hidden" name="fix_id" value="' . esc_attr($fix_id) . '" />';
+        $html .= '<button type="submit" class="' . esc_attr($class) . '">' . esc_html($label) . '</button>';
+        $html .= '</form>';
+        return $html;
+    }
+
+    private function render_issue_badge($issue_type) {
+        $issue_type = strtoupper((string) $issue_type);
+        $tone = 'warning';
+        if (strpos($issue_type, 'STRIKING') !== false) {
+            $tone = 'success';
+        } elseif (strpos($issue_type, 'DECAY') !== false) {
+            $tone = 'danger';
+        } elseif (strpos($issue_type, 'CANONICAL') !== false) {
+            $tone = 'info';
+        }
+
+        $tooltips = array(
+            'GSC_404' => 'Google found a 404. Recommend redirect to a relevant live page.',
+            'SOFT_404' => 'Page returns 200 but content looks missing to Google.',
+            'ACCIDENTAL_NOINDEX' => 'Page is noindex but should be indexed.',
+            'GSC_EXCLUDED_CRAWLED_NOT_INDEXED' => 'Crawled but not indexed. Improve uniqueness and quality.',
+            'STRIKING_DISTANCE_OPTIMIZATION' => 'Query is ranking on page 2 with high impressions.',
+            'CONTENT_DECAY' => 'Traffic and rankings declined vs previous period.'
+        );
+        $tooltip = isset($tooltips[$issue_type]) ? $tooltips[$issue_type] : 'GSC issue detected.';
+
+        return '<span class="aiseo-badge aiseo-badge--' . esc_attr($tone) . ' aiseo-tooltip" data-tip="' . esc_attr($tooltip) . '">' . esc_html($issue_type) . '</span>';
+    }
+
+    private function render_status_badge($value) {
+        $value = strtoupper((string) $value);
+        $tone = 'warning';
+        if (in_array($value, array('APPLIED', 'SUCCESS', 'RESOLVED'), true)) {
+            $tone = 'success';
+        } elseif (in_array($value, array('FAILED', 'ERROR', 'REJECTED'), true)) {
+            $tone = 'danger';
+        } elseif ($value === 'APPROVED') {
+            $tone = 'info';
+        }
+        return '<span class="aiseo-badge aiseo-badge--' . esc_attr($tone) . '">' . esc_html($value) . '</span>';
+    }
+
+    private function format_issue_recommendation($issue) {
+        $evidence = array();
+        if (is_object($issue) && !empty($issue->evidence_json)) {
+            $evidence = AISEO_Utils::json_decode($issue->evidence_json);
+        }
+        if (!is_array($evidence)) {
+            $evidence = array();
+        }
+        $summary = isset($evidence['human_explanation']) ? (string) $evidence['human_explanation'] : '';
+        $analysis = isset($evidence['llm_analysis']) && is_array($evidence['llm_analysis']) ? $evidence['llm_analysis'] : null;
+
+        if (is_array($analysis) && !empty($analysis['recommended']['action'])) {
+            $action = $analysis['recommended']['action'];
+            $post_id = $this->resolve_post_id_from_issue($issue, $action);
+            $title_current = $post_id > 0 ? $this->get_effective_seo_title($post_id) : '';
+            $desc_current = $post_id > 0 ? $this->get_effective_meta_desc($post_id) : '';
+            $title_new = isset($action['seo_title']) ? (string) $action['seo_title'] : '';
+            $desc_new = isset($action['meta_description']) ? (string) $action['meta_description'] : '';
+            $content_addition = isset($action['content_addition']) ? (string) $action['content_addition'] : '';
+
+            $html = '<div class="aiseo-rec">';
+            if ($title_new !== '' || $desc_new !== '') {
+                $html .= '<div class="aiseo-diff">';
+                if ($title_new !== '') {
+                    $html .= '<div class="aiseo-diff-old">' . esc_html($title_current !== '' ? $title_current : 'Current title') . '</div>';
+                    $html .= '<div class="aiseo-diff-new">' . esc_html($title_new) . '</div>';
+                }
+                if ($desc_new !== '') {
+                    $html .= '<div class="aiseo-diff-meta">' . esc_html($desc_new) . '</div>';
+                }
+                $html .= '</div>';
+            }
+            if ($content_addition !== '') {
+                $excerpt = wp_trim_words(wp_strip_all_tags($content_addition), 20, '...');
+                $html .= '<div class="aiseo-rec-note">Add: ' . esc_html($excerpt) . '</div>';
+            }
+            $html .= '</div>';
+            return $html;
+        }
+
+        if ($summary === '' && is_array($analysis) && !empty($analysis['explanation']['english'])) {
+            $summary = (string) $analysis['explanation']['english'];
+        }
+        if ($summary === '') {
+            $summary = 'AI recommendation pending.';
+        }
+        return '<div class="aiseo-rec">' . esc_html($summary) . '</div>';
+    }
+
+    private function format_fix_recommendation($fix, $issue) {
+        $fix_type = isset($fix->fix_type) ? (string) $fix->fix_type : '';
+        $action = AISEO_Utils::json_decode(isset($fix->action_json) ? $fix->action_json : '');
+        if (!is_array($action)) {
+            $action = array();
+        }
+
+        $post_id = $this->resolve_post_id_from_issue($issue, $action);
+        $title_current = $post_id > 0 ? $this->get_effective_seo_title($post_id) : '';
+        $desc_current = $post_id > 0 ? $this->get_effective_meta_desc($post_id) : '';
+        $title_new = isset($action['seo_title']) ? (string) $action['seo_title'] : '';
+        $desc_new = isset($action['meta_description']) ? (string) $action['meta_description'] : '';
+        $content_addition = isset($action['content_addition']) ? (string) $action['content_addition'] : '';
+
+        $html = '<div class="aiseo-rec">';
+
+        if ($fix_type === 'REDIRECT_301') {
+            $target = isset($action['redirect_target']) ? (string) $action['redirect_target'] : '';
+            $html .= '<div>301 Redirect -> <strong>' . esc_html($target) . '</strong></div>';
+        } elseif ($fix_type === 'CANONICAL_OVERRIDE') {
+            $canonical = isset($action['new_canonical']) ? (string) $action['new_canonical'] : '';
+            $html .= '<div>Canonical -> <strong>' . esc_html($canonical) . '</strong></div>';
+        } elseif ($fix_type === 'NOINDEX_TO_INDEX') {
+            $html .= '<div>Remove <strong>noindex</strong> tag to allow indexing.</div>';
+        } elseif ($fix_type === 'INDEX_TO_NOINDEX') {
+            $html .= '<div>Add <strong>noindex</strong> tag for low-value page.</div>';
+        } elseif (in_array($fix_type, array('META_TAG_UPDATE', 'CONTENT_EXPANSION'), true)) {
+            if ($title_new !== '' || $desc_new !== '') {
+                $html .= '<div class="aiseo-diff">';
+                if ($title_new !== '') {
+                    $html .= '<div class="aiseo-diff-old">' . esc_html($title_current !== '' ? $title_current : 'Current title') . '</div>';
+                    $html .= '<div class="aiseo-diff-new">' . esc_html($title_new) . '</div>';
+                }
+                if ($desc_new !== '') {
+                    $html .= '<div class="aiseo-diff-meta">' . esc_html($desc_new) . '</div>';
+                }
+                $html .= '</div>';
+            }
+            if ($fix_type === 'CONTENT_EXPANSION' && $content_addition !== '') {
+                $excerpt = wp_trim_words(wp_strip_all_tags($content_addition), 20, '...');
+                $html .= '<div class="aiseo-rec-note">Add: ' . esc_html($excerpt) . '</div>';
+            }
+        } else {
+            $html .= '<div>AI suggestion ready.</div>';
+        }
+
+        $html .= '</div>';
+        return $html;
+    }
+
+    private function resolve_post_id_from_issue($issue, $action) {
+        if (is_array($action) && isset($action['post_id']) && (int) $action['post_id'] > 0) {
+            return (int) $action['post_id'];
+        }
+        $issue_id = 0;
+        $issue_url = '';
+        $evidence = array();
+        if (is_array($issue)) {
+            $issue_id = isset($issue['id']) ? (int) $issue['id'] : 0;
+            $issue_url = isset($issue['url']) ? (string) $issue['url'] : '';
+            $evidence = !empty($issue['evidence_json']) ? AISEO_Utils::json_decode($issue['evidence_json']) : array();
+        } elseif (is_object($issue)) {
+            $issue_id = isset($issue->id) ? (int) $issue->id : 0;
+            $issue_url = isset($issue->url) ? (string) $issue->url : '';
+            $evidence = !empty($issue->evidence_json) ? AISEO_Utils::json_decode($issue->evidence_json) : array();
+        }
+        if (is_array($evidence) && isset($evidence['post_id']) && (int) $evidence['post_id'] > 0) {
+            return (int) $evidence['post_id'];
+        }
+        if ($issue_url !== '') {
+            $post_id = (int) url_to_postid($issue_url);
+            if ($post_id > 0) {
+                return $post_id;
+            }
+        }
+        return 0;
+    }
+
+    private function get_effective_seo_title($post_id) {
+        $post_id = (int) $post_id;
+        if ($post_id <= 0) {
+            return '';
+        }
+        $custom = get_post_meta($post_id, '_aiseo_override_title', true);
+        if (is_string($custom) && trim($custom) !== '') {
+            return trim($custom);
+        }
+        $yoast = get_post_meta($post_id, '_yoast_wpseo_title', true);
+        if (is_string($yoast) && trim($yoast) !== '') {
+            return trim($yoast);
+        }
+        $title = get_the_title($post_id);
+        return is_string($title) ? trim($title) : '';
+    }
+
+    private function get_effective_meta_desc($post_id) {
+        $post_id = (int) $post_id;
+        if ($post_id <= 0) {
+            return '';
+        }
+        $custom = get_post_meta($post_id, '_aiseo_override_metadesc', true);
+        if (is_string($custom) && trim($custom) !== '') {
+            return trim($custom);
+        }
+        $yoast = get_post_meta($post_id, '_yoast_wpseo_metadesc', true);
+        if (is_string($yoast) && trim($yoast) !== '') {
+            return trim($yoast);
+        }
+        return '';
+    }
+
+    private function render_dashboard_styles() {
+        return '<style>
+        .wrap.aiseo-dashboard { --aiseo-primary:#0061FF; --aiseo-success:#10B981; --aiseo-warning:#F59E0B; --aiseo-danger:#EF4444; --aiseo-bg:#F9FAFB; --aiseo-text:#0f172a; --aiseo-muted:#64748b; font-family:"Inter","Segoe UI",system-ui,-apple-system,sans-serif; }
+        .wrap.aiseo-dashboard h1, .wrap.aiseo-dashboard h2, .wrap.aiseo-dashboard h3 { color: var(--aiseo-text); }
+        .aiseo-header { display:flex; justify-content:space-between; align-items:center; margin: 12px 0 8px; }
+        .aiseo-title-block p { margin:6px 0 0; color: var(--aiseo-muted); }
+        .aiseo-header-actions { display:flex; gap:10px; align-items:center; }
+        .aiseo-pill { display:inline-flex; align-items:center; gap:6px; background:#fff; border:1px solid #e2e8f0; padding:6px 10px; border-radius:999px; font-size:12px; color: var(--aiseo-muted); }
+        .aiseo-pill--success { border-color: rgba(16,185,129,0.2); color: #065f46; }
+        .aiseo-pill--warning { border-color: rgba(245,158,11,0.25); color: #92400e; }
+        .aiseo-tabs { display:flex; gap:12px; margin:16px 0 20px; border-bottom:1px solid #e2e8f0; }
+        .aiseo-tabs a { padding:10px 2px; text-decoration:none; color: var(--aiseo-muted); font-weight:600; border-bottom:2px solid transparent; }
+        .aiseo-tabs a.is-active, .aiseo-tabs a:hover { color: var(--aiseo-primary); border-bottom-color: var(--aiseo-primary); }
+        .aiseo-section { margin-bottom:28px; }
+        .aiseo-section-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+        .aiseo-link { margin-left:12px; color: var(--aiseo-primary); text-decoration:none; font-weight:600; }
+        .aiseo-filter-row { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+        .aiseo-banner { display:flex; align-items:center; gap:10px; background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; padding:12px 16px; border-radius:12px; margin:16px 0; }
+        .aiseo-stat-grid { display:grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap:16px; margin-bottom:20px; }
+        .aiseo-card { background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:16px; box-shadow:0 8px 24px rgba(15,23,42,0.04); }
+        .aiseo-stat-card { position:relative; overflow:hidden; }
+        .aiseo-stat-label { font-size:12px; color: var(--aiseo-muted); text-transform:uppercase; letter-spacing:0.05em; }
+        .aiseo-stat-value { font-size:26px; font-weight:700; margin-top:8px; }
+        .aiseo-sparkline { height:36px; margin-top:12px; background:linear-gradient(90deg, rgba(0,97,255,0.15), rgba(16,185,129,0.12)); border-radius:8px; }
+        .aiseo-cta { display:flex; justify-content:space-between; align-items:center; gap:16px; }
+        .aiseo-cta h3 { margin:0 0 6px; }
+        .aiseo-btn { border-radius:10px; padding:8px 14px; border:1px solid transparent; font-weight:600; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; }
+        .aiseo-btn--primary { background: var(--aiseo-primary); color:#fff; }
+        .aiseo-btn--success { background: var(--aiseo-success); color:#fff; }
+        .aiseo-btn--ghost { background:#fff; border-color:#e2e8f0; color: var(--aiseo-muted); }
+        .aiseo-btn--pulse { position:relative; }
+        .aiseo-btn--pulse::after { content:""; position:absolute; inset:-6px; border-radius:12px; border:2px solid rgba(0,97,255,0.35); animation: aiseo-pulse 1.8s infinite; }
+        @keyframes aiseo-pulse { 0%{ transform:scale(0.96); opacity:0.7; } 70%{ transform:scale(1.06); opacity:0; } 100%{ opacity:0; } }
+        .wrap.aiseo-dashboard .button { background: var(--aiseo-primary); border-color: var(--aiseo-primary); color:#fff; border-radius:10px; }
+        .wrap.aiseo-dashboard .button:hover { background:#0053db; border-color:#0053db; color:#fff; }
+        .aiseo-progress { margin:16px 0; }
+        .aiseo-progress-header { display:flex; justify-content:space-between; color: var(--aiseo-muted); font-size:12px; }
+        .aiseo-progress-bar { background:#e2e8f0; height:8px; border-radius:999px; margin-top:10px; overflow:hidden; }
+        .aiseo-progress-bar span { display:block; height:100%; background: var(--aiseo-primary); }
+        .aiseo-table-card { padding:0; overflow:hidden; }
+        .aiseo-table { width:100%; border-collapse:collapse; }
+        .aiseo-table th { text-align:left; padding:14px 16px; font-size:12px; color: var(--aiseo-muted); background:#f8fafc; text-transform:uppercase; letter-spacing:0.04em; }
+        .aiseo-table td { padding:14px 16px; border-top:1px solid #eef2f7; vertical-align:top; }
+        .aiseo-url { color: var(--aiseo-text); font-size:12px; word-break:break-all; }
+        .aiseo-actions { display:flex; gap:8px; align-items:center; }
+        .aiseo-inline { display:inline-flex; }
+        .aiseo-rec { font-size:13px; color: var(--aiseo-text); }
+        .aiseo-diff-old { color:#ef4444; text-decoration:line-through; font-size:12px; }
+        .aiseo-diff-new { color:#10b981; font-weight:600; margin-top:4px; }
+        .aiseo-diff-meta { color: var(--aiseo-muted); font-size:12px; margin-top:4px; }
+        .aiseo-rec-note { margin-top:6px; font-size:12px; color: var(--aiseo-muted); }
+        .aiseo-badge { padding:4px 10px; border-radius:999px; font-size:11px; font-weight:600; display:inline-flex; align-items:center; }
+        .aiseo-badge--warning { background:rgba(245,158,11,0.15); color:#92400e; }
+        .aiseo-badge--success { background:rgba(16,185,129,0.15); color:#065f46; }
+        .aiseo-badge--danger { background:rgba(239,68,68,0.15); color:#991b1b; }
+        .aiseo-badge--info { background:rgba(0,97,255,0.15); color:#1e40af; }
+        .aiseo-tooltip { position:relative; }
+        .aiseo-tooltip:hover::after { content: attr(data-tip); position:absolute; left:0; top:120%; background:#0f172a; color:#fff; padding:6px 8px; border-radius:6px; font-size:11px; width:220px; z-index:20; }
+        .aiseo-empty { text-align:center; padding:32px; }
+        .aiseo-empty-illustration { width:90px; height:90px; background:#e2e8f0; border-radius:20px; margin:0 auto 16px; }
+        .aiseo-skeleton-line { height:12px; background:#e2e8f0; border-radius:8px; margin:12px 0; animation: aiseo-shimmer 1.4s infinite; }
+        @keyframes aiseo-shimmer { 0%{ opacity:0.6; } 50%{ opacity:0.3; } 100%{ opacity:0.6; } }
+        .aiseo-settings-card { display:grid; gap:12px; }
+        .aiseo-setting-row { display:flex; justify-content:space-between; align-items:center; }
+        .aiseo-toggle { width:44px; height:24px; background:#e2e8f0; border-radius:999px; position:relative; }
+        .aiseo-toggle::after { content:""; width:18px; height:18px; background:#fff; position:absolute; top:3px; left:3px; border-radius:50%; transition:all .2s ease; }
+        .aiseo-toggle.is-on { background: var(--aiseo-success); }
+        .aiseo-toggle.is-on::after { left:23px; }
+        .aiseo-status { font-weight:600; font-size:12px; }
+        .aiseo-status.is-ok { color:#10b981; }
+        .aiseo-status.is-bad { color:#f59e0b; }
+        .aiseo-fab { position:fixed; right:30px; bottom:24px; z-index:999; }
+        .aiseo-fab .button { background: var(--aiseo-primary); color:#fff; border:none; border-radius:999px; padding:12px 20px; box-shadow:0 12px 24px rgba(0,97,255,0.25); }
+        @media (max-width:1200px) { .aiseo-stat-grid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+        @media (max-width:782px) { .aiseo-header { flex-direction:column; align-items:flex-start; gap:12px; } .aiseo-stat-grid { grid-template-columns: 1fr; } .aiseo-tabs { flex-wrap:wrap; } }
+        </style>';
     }
 
     private function format_llm_summary($analysis) {

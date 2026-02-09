@@ -40,6 +40,7 @@ class AISEO_Issue_Engine {
 
     public function run_weekly_pipeline() {
         do_action('aiseo_weekly_pipeline_start');
+        $this->detect_striking_distance_keywords();
         // TODO: deeper audits.
         do_action('aiseo_weekly_pipeline_end');
     }
@@ -533,6 +534,325 @@ class AISEO_Issue_Engine {
         return array('ok' => true, 'checked' => $checked, 'issues' => $issues);
     }
 
+    public function run_performance_issue_detection($days = 28) {
+        $days = max(7, (int) $days);
+        if (!$this->gsc || !method_exists($this->gsc, 'get_performance_data')) {
+            return array('ok' => false, 'error' => 'Missing GSC performance client');
+        }
+        $property = $this->get_primary_gsc_property();
+        if ($property === '') {
+            return array('ok' => false, 'error' => 'Missing GSC property');
+        }
+
+        $recent = $this->gsc->get_performance_data($days);
+        if (empty($recent['ok'])) {
+            return array('ok' => false, 'error' => isset($recent['error']) ? $recent['error'] : 'GSC performance fetch failed');
+        }
+        if (empty($recent['rows']) || !is_array($recent['rows'])) {
+            return array('ok' => true, 'checked' => 0, 'issues' => 0);
+        }
+
+        $prev_start = gmdate('Y-m-d', strtotime('-' . ($days * 2) . ' days'));
+        $prev_end = gmdate('Y-m-d', strtotime('-' . ($days + 1) . ' days'));
+        $previous = $this->gsc->get_performance_data($days, array(
+            'startDate' => $prev_start,
+            'endDate' => $prev_end,
+            'rowLimit' => 1000
+        ));
+
+        $prev_map = array();
+        if (!empty($previous['ok']) && !empty($previous['rows']) && is_array($previous['rows'])) {
+            foreach ($previous['rows'] as $row) {
+                if (!isset($row['keys'][0], $row['keys'][1])) {
+                    continue;
+                }
+                $query_key = strtolower(trim((string) $row['keys'][0]));
+                $url = AISEO_Utils::normalize_url((string) $row['keys'][1]);
+                if ($query_key === '' || $url === '') {
+                    continue;
+                }
+                $prev_map[$query_key . '|' . $url] = array(
+                    'clicks' => isset($row['clicks']) ? (float) $row['clicks'] : 0.0,
+                    'impressions' => isset($row['impressions']) ? (float) $row['impressions'] : 0.0,
+                    'ctr' => isset($row['ctr']) ? (float) $row['ctr'] : 0.0,
+                    'position' => isset($row['position']) ? (float) $row['position'] : 0.0
+                );
+            }
+        }
+
+        $striking = array();
+        $decay = array();
+        $min_impressions = 100;
+        $min_position = 10.0;
+        $max_position = 20.0;
+
+        foreach ($recent['rows'] as $row) {
+            if (!isset($row['keys'][0], $row['keys'][1])) {
+                continue;
+            }
+            $query = (string) $row['keys'][0];
+            $query_key = strtolower(trim($query));
+            $url = AISEO_Utils::normalize_url((string) $row['keys'][1]);
+            if ($query_key === '' || $url === '') {
+                continue;
+            }
+            $post_id = (int) url_to_postid($url);
+            if ($post_id <= 0) {
+                continue;
+            }
+
+            $clicks = isset($row['clicks']) ? (float) $row['clicks'] : 0.0;
+            $impressions = isset($row['impressions']) ? (float) $row['impressions'] : 0.0;
+            $ctr = isset($row['ctr']) ? (float) $row['ctr'] : 0.0;
+            if ($ctr <= 0 && $impressions > 0) {
+                $ctr = $clicks / $impressions;
+            }
+            $position = isset($row['position']) ? (float) $row['position'] : 0.0;
+
+            if ($position > $min_position && $position <= $max_position && $impressions >= $min_impressions) {
+                $candidate = array(
+                    'query' => $query,
+                    'post_id' => $post_id,
+                    'clicks' => $clicks,
+                    'impressions' => $impressions,
+                    'ctr' => $ctr,
+                    'position' => $position
+                );
+                if (!isset($striking[$url])) {
+                    $striking[$url] = $candidate;
+                } else {
+                    $current = $striking[$url];
+                    if ($candidate['impressions'] > $current['impressions'] || ($candidate['impressions'] === $current['impressions'] && $candidate['position'] < $current['position'])) {
+                        $striking[$url] = $candidate;
+                    }
+                }
+            }
+
+            $prev_key = $query_key . '|' . $url;
+            if (isset($prev_map[$prev_key])) {
+                $prev = $prev_map[$prev_key];
+                $prev_impressions = isset($prev['impressions']) ? (float) $prev['impressions'] : 0.0;
+                $prev_position = isset($prev['position']) ? (float) $prev['position'] : 0.0;
+                if ($prev_impressions > 0) {
+                    $drop_pct = ($prev_impressions - $impressions) / $prev_impressions;
+                    $pos_delta = $position - $prev_position;
+                    if ($prev_impressions >= $min_impressions && $drop_pct >= 0.30 && $pos_delta >= 3) {
+                        $candidate = array(
+                            'query' => $query,
+                            'post_id' => $post_id,
+                            'clicks' => $clicks,
+                            'impressions' => $impressions,
+                            'ctr' => $ctr,
+                            'position' => $position,
+                            'prev_clicks' => isset($prev['clicks']) ? (float) $prev['clicks'] : 0.0,
+                            'prev_impressions' => $prev_impressions,
+                            'prev_ctr' => isset($prev['ctr']) ? (float) $prev['ctr'] : 0.0,
+                            'prev_position' => $prev_position,
+                            'drop_pct' => $drop_pct,
+                            'pos_delta' => $pos_delta
+                        );
+                        if (!isset($decay[$url]) || $candidate['drop_pct'] > $decay[$url]['drop_pct']) {
+                            $decay[$url] = $candidate;
+                        }
+                    }
+                }
+            }
+        }
+
+        $issues = 0;
+        foreach ($striking as $url => $candidate) {
+            $severity = $candidate['impressions'] >= 1000 ? 4 : 3;
+            $impact_score = $this->estimate_impact_score($severity, 'STRIKING_DISTANCE', $url, $candidate['clicks'], $candidate['impressions']);
+            $issue_id = (int) $this->db->upsert_open_issue(array(
+                'snapshot_id' => 0,
+                'issue_type' => 'STRIKING_DISTANCE',
+                'severity' => $severity,
+                'url' => $url,
+                'evidence' => array(
+                    'source' => 'gsc_search_analytics',
+                    'query' => $candidate['query'],
+                    'post_id' => $candidate['post_id'],
+                    'clicks_28d' => $candidate['clicks'],
+                    'impressions_28d' => $candidate['impressions'],
+                    'ctr' => $candidate['ctr'],
+                    'avg_position' => $candidate['position'],
+                    'window_start' => gmdate('Y-m-d', strtotime('-' . $days . ' days')),
+                    'window_end' => gmdate('Y-m-d'),
+                    'impact_score' => $impact_score,
+                    'human_explanation' => 'Query is in striking distance (positions 11-20) with strong impressions. Optimize title/meta and add a short expert tip or FAQ.'
+                ),
+                'recommended_fix_type' => 'CONTENT_EXPANSION',
+                'status' => 'new'
+            ));
+            if ($issue_id > 0) {
+                $issues += 1;
+            }
+        }
+
+        foreach ($decay as $url => $candidate) {
+            $severity = $candidate['prev_impressions'] >= 1000 ? 4 : 3;
+            $impact_score = $this->estimate_impact_score($severity, 'CONTENT_DECAY', $url, $candidate['clicks'], $candidate['impressions']);
+            $issue_id = (int) $this->db->upsert_open_issue(array(
+                'snapshot_id' => 0,
+                'issue_type' => 'CONTENT_DECAY',
+                'severity' => $severity,
+                'url' => $url,
+                'evidence' => array(
+                    'source' => 'gsc_search_analytics',
+                    'query' => $candidate['query'],
+                    'post_id' => $candidate['post_id'],
+                    'clicks_28d' => $candidate['clicks'],
+                    'impressions_28d' => $candidate['impressions'],
+                    'ctr' => $candidate['ctr'],
+                    'avg_position' => $candidate['position'],
+                    'prev_clicks' => $candidate['prev_clicks'],
+                    'prev_impressions' => $candidate['prev_impressions'],
+                    'prev_ctr' => $candidate['prev_ctr'],
+                    'prev_position' => $candidate['prev_position'],
+                    'drop_pct' => $candidate['drop_pct'],
+                    'pos_delta' => $candidate['pos_delta'],
+                    'window_start' => gmdate('Y-m-d', strtotime('-' . $days . ' days')),
+                    'window_end' => gmdate('Y-m-d'),
+                    'prev_window_start' => $prev_start,
+                    'prev_window_end' => $prev_end,
+                    'impact_score' => $impact_score,
+                    'human_explanation' => 'Traffic and rankings dropped versus previous period. Refresh content and add new sections to recover.'
+                ),
+                'recommended_fix_type' => 'CONTENT_EXPANSION',
+                'status' => 'new'
+            ));
+            if ($issue_id > 0) {
+                $issues += 1;
+            }
+        }
+
+        return array('ok' => true, 'checked' => count($recent['rows']), 'issues' => $issues);
+    }
+
+    public function detect_striking_distance_keywords($days = 30, $min_impressions = 100, $force = false) {
+        $days = max(7, (int) $days);
+        $min_impressions = max(1, (int) $min_impressions);
+
+        if (!$this->gsc || !method_exists($this->gsc, 'get_performance_data')) {
+            return array('ok' => false, 'error' => 'Missing GSC performance client');
+        }
+
+        $cache_key = 'aiseo_gsc_perf_cache_' . $days;
+        $cached = (!$force) ? get_transient($cache_key) : false;
+        $items = array();
+
+        if (is_array($cached) && !empty($cached['items'])) {
+            $items = $cached['items'];
+        } else {
+            $result = $this->gsc->get_performance_data($days);
+            if (empty($result['ok'])) {
+                return array(
+                    'ok' => false,
+                    'error' => isset($result['error']) ? $result['error'] : 'GSC performance fetch failed',
+                    'http_code' => isset($result['http_code']) ? (int) $result['http_code'] : 0
+                );
+            }
+            $items = isset($result['items']) && is_array($result['items']) ? $result['items'] : array();
+            set_transient($cache_key, array('items' => $items, 'ts' => time()), 6 * HOUR_IN_SECONDS);
+        }
+
+        if (empty($items)) {
+            return array('ok' => true, 'checked' => 0, 'issues' => 0);
+        }
+
+        $per_post = array();
+        $candidates = array();
+
+        foreach ($items as $item) {
+            $query = isset($item['query']) ? (string) $item['query'] : '';
+            $url = isset($item['page']) ? AISEO_Utils::normalize_url((string) $item['page']) : '';
+            if ($query === '' || $url === '') {
+                continue;
+            }
+
+            $post_id = (int) url_to_postid($url);
+            if ($post_id <= 0) {
+                continue;
+            }
+
+            $clicks = isset($item['clicks']) ? (float) $item['clicks'] : 0.0;
+            $impressions = isset($item['impressions']) ? (float) $item['impressions'] : 0.0;
+            $ctr = isset($item['ctr']) ? (float) $item['ctr'] : 0.0;
+            $position = isset($item['position']) ? (float) $item['position'] : 0.0;
+
+            $row = array(
+                'query' => $query,
+                'url' => $url,
+                'post_id' => $post_id,
+                'clicks' => $clicks,
+                'impressions' => $impressions,
+                'ctr' => $ctr,
+                'position' => $position
+            );
+
+            if (!isset($per_post[$post_id])) {
+                $per_post[$post_id] = array();
+            }
+            if (count($per_post[$post_id]) < 20) {
+                $per_post[$post_id][] = $row;
+            }
+
+            if ($position > 10.0 && $position <= 20.0 && $impressions >= $min_impressions) {
+                if (!isset($candidates[$url])) {
+                    $candidates[$url] = $row;
+                } else {
+                    $existing = $candidates[$url];
+                    if ($impressions > $existing['impressions'] || ($impressions === $existing['impressions'] && $position < $existing['position'])) {
+                        $candidates[$url] = $row;
+                    }
+                }
+            }
+        }
+
+        foreach ($per_post as $post_id => $rows) {
+            update_post_meta(
+                (int) $post_id,
+                '_aiseo_gsc_perf_cache',
+                array(
+                    'ts' => current_time('timestamp'),
+                    'days' => $days,
+                    'rows' => $rows
+                )
+            );
+        }
+
+        $issues = 0;
+        foreach ($candidates as $url => $row) {
+            $severity = $row['impressions'] >= 1000 ? 4 : 3;
+            $impact_score = $this->estimate_impact_score($severity, 'STRIKING_DISTANCE_OPTIMIZATION', $url, $row['clicks'], $row['impressions']);
+
+            $issue_id = (int) $this->db->upsert_open_issue(array(
+                'snapshot_id' => 0,
+                'issue_type' => 'STRIKING_DISTANCE_OPTIMIZATION',
+                'severity' => $severity,
+                'url' => $url,
+                'evidence' => array(
+                    'source' => 'gsc_search_analytics',
+                    'query' => $row['query'],
+                    'post_id' => $row['post_id'],
+                    'clicks_28d' => $row['clicks'],
+                    'impressions_28d' => $row['impressions'],
+                    'ctr' => $row['ctr'],
+                    'avg_position' => $row['position'],
+                    'impact_score' => $impact_score,
+                    'human_explanation' => 'Query is ranking on page 2 with strong impressions. Update title and add the keyword in the first H2 to push to page 1.'
+                ),
+                'recommended_fix_type' => 'CONTENT_EXPANSION',
+                'status' => 'new'
+            ));
+            if ($issue_id > 0) {
+                $issues += 1;
+            }
+        }
+
+        return array('ok' => true, 'checked' => count($items), 'issues' => $issues);
+    }
+
     public function run_orphan_page_detection() {
         $posts = $this->get_recent_posts_for_checks(15);
         if (empty($posts)) {
@@ -577,6 +897,95 @@ class AISEO_Issue_Engine {
         }
 
         return array('ok' => true, 'checked' => count($posts), 'issues' => $issues);
+    }
+
+    public function get_ctr_change_summary($days = 28, $force = false) {
+        $days = max(7, (int) $days);
+        if (!$this->gsc || !method_exists($this->gsc, 'fetch_search_analytics')) {
+            return array('ok' => false, 'error' => 'Missing GSC client');
+        }
+
+        $property = $this->get_primary_gsc_property();
+        if ($property === '') {
+            return array('ok' => false, 'error' => 'Missing GSC property');
+        }
+
+        $cache_key = 'aiseo_ctr_change_' . $days;
+        $cached = (!$force) ? get_transient($cache_key) : false;
+        if (is_array($cached) && isset($cached['ok'])) {
+            return $cached;
+        }
+
+        $current = $this->gsc->fetch_search_analytics($property, array(
+            'startDate' => gmdate('Y-m-d', strtotime('-' . $days . ' days')),
+            'endDate' => gmdate('Y-m-d'),
+            'dimensions' => array('page'),
+            'rowLimit' => 1000,
+            'searchType' => 'web'
+        ));
+        $previous = $this->gsc->fetch_search_analytics($property, array(
+            'startDate' => gmdate('Y-m-d', strtotime('-' . ($days * 2) . ' days')),
+            'endDate' => gmdate('Y-m-d', strtotime('-' . ($days + 1) . ' days')),
+            'dimensions' => array('page'),
+            'rowLimit' => 1000,
+            'searchType' => 'web'
+        ));
+
+        $sum_current = $this->sum_ctr_rows($current);
+        $sum_previous = $this->sum_ctr_rows($previous);
+
+        $ctr_current = $sum_current['impressions'] > 0 ? ($sum_current['clicks'] / $sum_current['impressions']) : 0.0;
+        $ctr_previous = $sum_previous['impressions'] > 0 ? ($sum_previous['clicks'] / $sum_previous['impressions']) : 0.0;
+        $delta_pp = ($ctr_current - $ctr_previous) * 100;
+
+        $payload = array(
+            'ok' => true,
+            'ctr_current' => $ctr_current,
+            'ctr_previous' => $ctr_previous,
+            'delta_pp' => $delta_pp,
+            'current' => $sum_current,
+            'previous' => $sum_previous
+        );
+        set_transient($cache_key, $payload, 6 * HOUR_IN_SECONDS);
+        return $payload;
+    }
+
+    public function get_pagespeed_score_snapshot($url = '', $force = false) {
+        $settings = $this->get_settings();
+        $api_key = isset($settings['pagespeed_api_key']) ? trim((string) $settings['pagespeed_api_key']) : '';
+        if ($api_key === '') {
+            return array('ok' => false, 'error' => 'Missing PageSpeed API key');
+        }
+
+        $url = $url !== '' ? (string) $url : home_url('/');
+        $cache_key = 'aiseo_pagespeed_score_' . md5($url);
+        $cached = (!$force) ? get_transient($cache_key) : false;
+        if (is_array($cached) && isset($cached['ok'])) {
+            return $cached;
+        }
+
+        $psi = $this->fetch_pagespeed_metrics($url, $api_key);
+        if (empty($psi['ok'])) {
+            return array('ok' => false, 'error' => isset($psi['error']) ? $psi['error'] : 'PageSpeed API error');
+        }
+
+        $score = null;
+        $raw = isset($psi['raw']) ? $psi['raw'] : array();
+        if (isset($raw['lighthouseResult']['categories']['performance']['score'])) {
+            $score = (float) $raw['lighthouseResult']['categories']['performance']['score'];
+        }
+        if ($score === null) {
+            return array('ok' => false, 'error' => 'Missing PSI score');
+        }
+
+        $payload = array(
+            'ok' => true,
+            'score' => (int) round($score * 100),
+            'lcp_ms' => isset($psi['lcp_ms']) ? (int) $psi['lcp_ms'] : 0,
+            'cls' => isset($psi['cls']) ? (float) $psi['cls'] : 0.0
+        );
+        set_transient($cache_key, $payload, 6 * HOUR_IN_SECONDS);
+        return $payload;
     }
 
     public function run_cwv_detection() {
@@ -2390,6 +2799,21 @@ class AISEO_Issue_Engine {
         return AISEO_Utils::json_decode($value);
     }
 
+    private function sum_ctr_rows($result) {
+        $clicks = 0.0;
+        $impressions = 0.0;
+        if (is_array($result) && !empty($result['rows']) && is_array($result['rows'])) {
+            foreach ($result['rows'] as $row) {
+                if (!is_array($row)) {
+                    continue;
+                }
+                $clicks += isset($row['clicks']) ? (float) $row['clicks'] : 0.0;
+                $impressions += isset($row['impressions']) ? (float) $row['impressions'] : 0.0;
+            }
+        }
+        return array('clicks' => $clicks, 'impressions' => $impressions);
+    }
+
     private function resolve_issue_post_id($issue, $evidence = array()) {
         if (isset($evidence['post_id'])) {
             $post_id = (int) $evidence['post_id'];
@@ -2407,21 +2831,77 @@ class AISEO_Issue_Engine {
         return 0;
     }
 
-    private function build_llm_prompt($issue, $evidence) {
-        $allowed_fix_types = array(
-            'REDIRECT_301',
-            'CANONICAL_OVERRIDE',
-            'NOINDEX_TO_INDEX',
-            'INDEX_TO_NOINDEX',
-            'META_TAG_UPDATE',
-            'SCHEMA_JSONLD',
-            'SCHEMA_PRODUCT',
-            'SCHEMA_LOCALBIZ',
-            'IMAGE_ALT_UPDATE',
-            'NO_ACTION'
-        );
-        $allowed_apply_modes = array('NO_ACTION', 'AUTO_APPLY_SAFE', 'REQUIRES_APPROVAL');
+    private function get_llm_top_urls($limit = 10) {
+        $limit = max(1, (int) $limit);
+        $cached = get_transient('aiseo_llm_top_urls');
+        if (is_array($cached) && !empty($cached)) {
+            $cached = array_values(array_unique(array_filter($cached)));
+            return array_slice($cached, 0, $limit);
+        }
 
+        $urls = array();
+        $property = $this->get_primary_gsc_property();
+        if ($property !== '') {
+            $pages = $this->get_top_gsc_pages($property, $limit);
+            if (!empty($pages)) {
+                $urls = array_keys($pages);
+            }
+        }
+
+        foreach ($this->get_recent_post_urls($limit) as $url) {
+            $urls[] = $url;
+        }
+        $urls[] = home_url('/');
+
+        $urls = array_values(array_unique(array_filter($urls)));
+        if (count($urls) > $limit) {
+            $urls = array_slice($urls, 0, $limit);
+        }
+
+        set_transient('aiseo_llm_top_urls', $urls, 30 * MINUTE_IN_SECONDS);
+
+        return $urls;
+    }
+
+    private function get_site_sitemap_urls() {
+        $urls = array();
+        $detected = $this->detect_sitemap_url();
+        if ($detected !== '') {
+            $urls[] = $detected;
+        }
+        $urls[] = home_url('/sitemap_index.xml');
+        $urls[] = home_url('/wp-sitemap.xml');
+        $urls[] = home_url('/sitemap.xml');
+        $urls = array_values(array_unique(array_filter($urls)));
+        return $urls;
+    }
+
+    private function get_yoast_settings_snapshot() {
+        $snapshot = array(
+            'active' => AISEO_Utils::is_yoast_active(),
+            'meta_keys' => array(
+                '_yoast_wpseo_title',
+                '_yoast_wpseo_metadesc',
+                '_yoast_wpseo_focuskw',
+                '_yoast_wpseo_meta-robots-noindex'
+            )
+        );
+        if (!$snapshot['active']) {
+            return $snapshot;
+        }
+        $titles = get_option('wpseo_titles', array());
+        if (is_array($titles)) {
+            $snapshot['defaults'] = array(
+                'title-post' => isset($titles['title-post']) ? (string) $titles['title-post'] : '',
+                'metadesc-post' => isset($titles['metadesc-post']) ? (string) $titles['metadesc-post'] : '',
+                'title-page' => isset($titles['title-page']) ? (string) $titles['title-page'] : '',
+                'metadesc-page' => isset($titles['metadesc-page']) ? (string) $titles['metadesc-page'] : ''
+            );
+        }
+        return $snapshot;
+    }
+
+    private function build_llm_prompt($issue, $evidence) {
         $issue_data = array(
             'id' => isset($issue['id']) ? (int) $issue['id'] : 0,
             'issue_type' => isset($issue['issue_type']) ? (string) $issue['issue_type'] : '',
@@ -2444,55 +2924,107 @@ class AISEO_Issue_Engine {
         $issue_json = wp_json_encode($issue_data, JSON_UNESCAPED_SLASHES);
         $site_json = wp_json_encode($site_context, JSON_UNESCAPED_SLASHES);
 
-        $evidence_json = $this->truncate_text($evidence_json, 4000);
+        $extra_context = array(
+            'issue_url' => $issue_data['url'],
+            'top_urls' => $this->get_llm_top_urls(10),
+            'sitemap_urls' => $this->get_site_sitemap_urls(),
+            'yoast_settings' => $this->get_yoast_settings_snapshot()
+        );
+        if (is_array($evidence)) {
+            $clicks = isset($evidence['clicks_28d']) ? (float) $evidence['clicks_28d'] : 0.0;
+            $impressions = isset($evidence['impressions_28d']) ? (float) $evidence['impressions_28d'] : 0.0;
+            if ($clicks > 0 || $impressions > 0) {
+                $performance = array(
+                    'clicks' => $clicks,
+                    'impressions' => $impressions
+                );
+                if ($impressions > 0) {
+                    $performance['ctr'] = round(($clicks / $impressions) * 100, 2);
+                }
+                if (isset($evidence['avg_position'])) {
+                    $performance['avg_position'] = (float) $evidence['avg_position'];
+                }
+                $extra_context['performance'] = $performance;
+            }
+        }
+        if ($post_id > 0) {
+            $current_title = $this->get_effective_title_meta($post_id);
+            if ($current_title === '') {
+                $current_title = (string) get_the_title($post_id);
+            }
+            $current_meta = $this->get_effective_meta_description($post_id);
+            $content = (string) get_post_field('post_content', $post_id);
+            $excerpt = $content !== '' ? wp_trim_words(wp_strip_all_tags($content), 60, '...') : '';
+            $extra_context['current_title'] = $current_title;
+            $extra_context['current_meta_desc'] = $current_meta;
+            if ($excerpt !== '') {
+                $extra_context['content_excerpt'] = $excerpt;
+            }
+            if (AISEO_Utils::is_yoast_active()) {
+                $noindex = get_post_meta($post_id, '_yoast_wpseo_meta-robots-noindex', true);
+                $extra_context['robots_meta_current'] = ((string) $noindex === '1') ? array('noindex') : array('index');
+            }
+            $extra_context['canonical_current'] = get_permalink($post_id);
+        }
+        if ($issue_data['url'] !== '') {
+            $best = $this->find_best_redirect_candidate($issue_data['url']);
+            if (!empty($best['url'])) {
+                $extra_context['best_redirect_candidate'] = $best;
+            }
+        }
 
-        $prompt = "You are an SEO remediation assistant for a WordPress site.\n";
-        $prompt .= "Analyze the issue and return ONLY valid JSON with this exact structure:\n";
+        $evidence_json = $this->truncate_text($evidence_json, 4000);
+        $extra_json = $this->truncate_text(wp_json_encode($extra_context, JSON_UNESCAPED_SLASHES), 4000);
+
+        $prompt = "You are an expert Technical SEO Specialist and Content Strategist. Your goal is to resolve GSC errors and optimize WordPress content (Yoast SEO).\n";
+        $prompt .= "Use the provided data inputs: GSC Error Data, GSC Performance Data, Current Content Context, Site Context (sitemap URLs + Yoast settings).\n";
+        $prompt .= "Tasks:\n";
+        $prompt .= "1) Technical Error Resolution:\n";
+        $prompt .= "- 404 / Soft 404: Pick the most relevant live URL from extra_context.sitemap_urls or extra_context.top_urls and propose a 301 redirect.\n";
+        $prompt .= "- Noindex: If page is high-value, recommend removing noindex.\n";
+        $prompt .= "- Crawled - currently not indexed: Propose a more unique, high-quality Title and Meta Description.\n";
+        $prompt .= "2) Performance & Growth Optimization:\n";
+        $prompt .= "- Low CTR: Rewrite Title/Meta Description to be more click-worthy.\n";
+        $prompt .= "- Content decay: Suggest a new paragraph or FAQ addition to regain authority.\n";
+        $prompt .= "- Keyword gaps: Suggest missing high-impression keywords and natural placements.\n";
+        $prompt .= "- If issue_type is STRIKING_DISTANCE: start new_title with the high-impression query and add an Expert Tip or FAQ in content_addition.\n";
+        $prompt .= "- If issue_type is STRIKING_DISTANCE_OPTIMIZATION: include the query at the start of new_title and add it to the first H2 via content_addition.\n";
+        $prompt .= "- If issue_type is CONTENT_DECAY: prioritize content_addition and refresh snippet copy.\n";
+        $prompt .= "Operational Constraints:\n";
+        $prompt .= "- Yoast compatibility: suggest values for _yoast_wpseo_title and _yoast_wpseo_metadesc.\n";
+        $prompt .= "- Safety: Never redirect to an irrelevant page. If no match found, suggest parent category.\n";
+        $prompt .= "Return ONLY valid JSON in this exact structure (no extra text):\n";
         $prompt .= "{\n";
-        $prompt .= "  \"issue_type\": \"STRING\",\n";
-        $prompt .= "  \"severity\": 1-5,\n";
-        $prompt .= "  \"confidence\": 0-1,\n";
-        $prompt .= "  \"explanation\": { \"english\": \"...\", \"roman_urdu\": \"...\" },\n";
-        $prompt .= "  \"recommended\": {\n";
-        $prompt .= "    \"primary_fix_type\": \"REDIRECT_301|CANONICAL_OVERRIDE|NOINDEX_TO_INDEX|INDEX_TO_NOINDEX|META_TAG_UPDATE|SCHEMA_JSONLD|SCHEMA_PRODUCT|SCHEMA_LOCALBIZ|IMAGE_ALT_UPDATE|NO_ACTION\",\n";
-        $prompt .= "    \"apply_mode\": \"NO_ACTION|AUTO_APPLY_SAFE|REQUIRES_APPROVAL\",\n";
-        $prompt .= "    \"action\": {\n";
-        $prompt .= "      \"target_url\": \"...\",\n";
-        $prompt .= "      \"redirect_target\": \"...\",\n";
-        $prompt .= "      \"new_canonical\": \"...\",\n";
-        $prompt .= "      \"robots_change\": { \"add\": [], \"remove\": [] },\n";
-        $prompt .= "      \"seo_title\": \"...\",\n";
-        $prompt .= "      \"meta_description\": \"...\",\n";
-        $prompt .= "      \"schema_jsonld\": {},\n";
-        $prompt .= "      \"brand\": \"...\",\n";
-        $prompt .= "      \"mpn\": \"...\",\n";
-        $prompt .= "      \"price_currency\": \"USD\",\n";
-        $prompt .= "      \"material\": \"...\",\n";
-        $prompt .= "      \"color\": \"...\",\n";
-        $prompt .= "      \"latitude\": \"...\",\n";
-        $prompt .= "      \"longitude\": \"...\",\n";
-        $prompt .= "      \"attachment_id\": 0,\n";
-        $prompt .= "      \"image_alt\": \"...\",\n";
-        $prompt .= "      \"post_id\": 0,\n";
-        $prompt .= "      \"notes_for_fix_engine\": \"...\"\n";
-        $prompt .= "    }\n";
-        $prompt .= "  }\n";
+        $prompt .= "  \"action_type\": \"REDIRECT | META_UPDATE | CONTENT_EXPANSION | CANONICAL_FIX\",\n";
+        $prompt .= "  \"target_post_id\": 123,\n";
+        $prompt .= "  \"confidence_score\": 0.00,\n";
+        $prompt .= "  \"fix_data\": {\n";
+        $prompt .= "    \"redirect_url\": \"https://example.com/target-page\",\n";
+        $prompt .= "    \"new_title\": \"Optimized Title Here\",\n";
+        $prompt .= "    \"new_meta_desc\": \"Optimized Meta Description Here\",\n";
+        $prompt .= "    \"content_addition\": \"Suggested text to add to the post body...\",\n";
+        $prompt .= "    \"yoast_focus_keyword\": \"Suggested focus keyword\"\n";
+        $prompt .= "  },\n";
+        $prompt .= "  \"explanation\": \"Brief explanation in natural English of why this change is necessary based on GSC data.\"\n";
         $prompt .= "}\n";
         $prompt .= "Rules:\n";
-        $prompt .= "- If no safe fix, set primary_fix_type to NO_ACTION.\n";
-        $prompt .= "- Use absolute URLs for redirect_target and new_canonical.\n";
-        $prompt .= "- Keep robots_change arrays empty if not used.\n";
-        $prompt .= "- post_id is optional and can be 0.\n";
-        $prompt .= "- For SCHEMA_PRODUCT and SCHEMA_LOCALBIZ always return full schema_jsonld object.\n";
-        $prompt .= "- For IMAGE_ALT_UPDATE provide attachment_id and image_alt.\n";
-        $prompt .= "- Allowed fix types: " . implode(', ', $allowed_fix_types) . ".\n";
-        $prompt .= "- Allowed apply modes: " . implode(', ', $allowed_apply_modes) . ".\n";
+        $prompt .= "- Output only JSON.\n";
+        $prompt .= "- For REDIRECT use fix_data.redirect_url as the 301 target.\n";
+        $prompt .= "- For CANONICAL_FIX use fix_data.redirect_url as the canonical URL.\n";
+        $prompt .= "- For META_UPDATE include new_title and new_meta_desc.\n";
+        $prompt .= "- For CONTENT_EXPANSION include new_title/new_meta_desc AND content_addition.\n";
+        $prompt .= "- If target_post_id is unknown, return 0.\n";
+        $prompt .= "- content_addition should be plain text (no HTML).\n";
+        $prompt .= "- Include yoast_focus_keyword when relevant.\n";
+        $prompt .= "- Use extra_context.current_title/current_meta_desc/content_excerpt and extra_context.performance to guide improvements.\n";
+        $prompt .= "- If a field does not apply, return empty string.\n";
         if ($focus_keyword !== '') {
             $prompt .= "- Focus keyword for optimization: " . $focus_keyword . ".\n";
         }
         $prompt .= "Site context: " . $site_json . "\n";
         $prompt .= "Issue: " . $issue_json . "\n";
         $prompt .= "Evidence: " . $evidence_json . "\n";
+        $prompt .= "Extra context: " . $extra_json . "\n";
 
         return $prompt;
     }
@@ -2517,6 +3049,10 @@ class AISEO_Issue_Engine {
     }
 
     private function sanitize_llm_analysis($analysis, $issue) {
+        if ($this->is_llm_response_v2($analysis)) {
+            return $this->sanitize_llm_analysis_v2($analysis, $issue);
+        }
+
         $issue_url = isset($issue['url']) ? (string) $issue['url'] : '';
         $issue_type = isset($analysis['issue_type']) ? sanitize_text_field($analysis['issue_type']) : (isset($issue['issue_type']) ? (string) $issue['issue_type'] : 'OTHER');
         $severity = isset($analysis['severity']) ? (int) $analysis['severity'] : (isset($issue['severity']) ? (int) $issue['severity'] : 2);
@@ -2584,6 +3120,148 @@ class AISEO_Issue_Engine {
         );
     }
 
+    private function is_llm_response_v2($analysis) {
+        if (!is_array($analysis)) {
+            return false;
+        }
+        return isset($analysis['action_type']) || isset($analysis['fix_data']) || isset($analysis['confidence_score']) || isset($analysis['proposed_action']);
+    }
+
+    private function sanitize_llm_analysis_v2($analysis, $issue) {
+        $issue_url = isset($issue['url']) ? (string) $issue['url'] : '';
+        $issue_type = isset($analysis['issue_type']) ? sanitize_text_field($analysis['issue_type']) : (isset($issue['issue_type']) ? (string) $issue['issue_type'] : 'OTHER');
+        $severity = isset($issue['severity']) ? (int) $issue['severity'] : 2;
+        if ($severity < 1 || $severity > 5) {
+            $severity = 2;
+        }
+
+        $confidence = isset($analysis['confidence_score']) && is_numeric($analysis['confidence_score']) ? (float) $analysis['confidence_score'] : 0.5;
+        if ($confidence < 0) {
+            $confidence = 0.0;
+        }
+        if ($confidence > 1) {
+            $confidence = 1.0;
+        }
+
+        $explanation_text = '';
+        if (isset($analysis['explanation'])) {
+            if (is_string($analysis['explanation'])) {
+                $explanation_text = $analysis['explanation'];
+            } elseif (is_array($analysis['explanation']) && isset($analysis['explanation']['english'])) {
+                $explanation_text = (string) $analysis['explanation']['english'];
+            }
+        }
+        $explanation_text = sanitize_text_field($explanation_text);
+        $explanation = array(
+            'english' => $explanation_text,
+            'roman_urdu' => $explanation_text
+        );
+
+        $action_type = strtoupper(trim((string) (isset($analysis['action_type']) ? $analysis['action_type'] : (isset($analysis['proposed_action']) ? $analysis['proposed_action'] : ''))));
+        $target_post_id = isset($analysis['target_post_id']) ? (int) $analysis['target_post_id'] : 0;
+        $fix_data = isset($analysis['fix_data']) && is_array($analysis['fix_data']) ? $analysis['fix_data'] : (isset($analysis['fix_details']) && is_array($analysis['fix_details']) ? $analysis['fix_details'] : array());
+        $redirect_url = isset($fix_data['redirect_url']) ? trim((string) $fix_data['redirect_url']) : (isset($fix_data['target_url']) ? trim((string) $fix_data['target_url']) : '');
+        $meta_title = isset($fix_data['new_title']) ? (string) $fix_data['new_title'] : (isset($fix_data['meta_title']) ? (string) $fix_data['meta_title'] : '');
+        $meta_desc = isset($fix_data['new_meta_desc']) ? (string) $fix_data['new_meta_desc'] : (isset($fix_data['meta_desc']) ? (string) $fix_data['meta_desc'] : '');
+        $content_addition = isset($fix_data['content_addition']) ? (string) $fix_data['content_addition'] : '';
+        $focus_keyword = isset($fix_data['yoast_focus_keyword']) ? (string) $fix_data['yoast_focus_keyword'] : '';
+
+        $notes_parts = array();
+        if ($content_addition !== '') {
+            $notes_parts[] = 'Content addition suggested: ' . $this->truncate_text(wp_strip_all_tags($content_addition), 300);
+        }
+        if ($focus_keyword !== '') {
+            $notes_parts[] = 'Suggested focus keyword: ' . $this->truncate_text($focus_keyword, 80);
+        }
+
+        $issue_type_key = strtoupper((string) (isset($issue['issue_type']) ? $issue['issue_type'] : ''));
+        $is_noindex_issue = $issue_type_key !== '' && strpos($issue_type_key, 'NOINDEX') !== false;
+
+        $fix_type = 'NO_ACTION';
+        $apply_mode = 'NO_ACTION';
+        $action = array();
+
+        if ($action_type === 'REDIRECT') {
+            $fix_type = 'REDIRECT_301';
+            $apply_mode = 'REQUIRES_APPROVAL';
+            $action = array(
+                'target_url' => $issue_url,
+                'redirect_target' => $redirect_url
+            );
+        } elseif ($action_type === 'CANONICAL_FIX') {
+            $fix_type = 'CANONICAL_OVERRIDE';
+            $apply_mode = 'REQUIRES_APPROVAL';
+            $action = array(
+                'target_url' => $issue_url,
+                'new_canonical' => $redirect_url
+            );
+        } elseif ($action_type === 'META_UPDATE') {
+            if ($is_noindex_issue) {
+                $fix_type = 'NOINDEX_TO_INDEX';
+                $apply_mode = 'REQUIRES_APPROVAL';
+                $action = array(
+                    'target_url' => $issue_url
+                );
+                if ($meta_title !== '' || $meta_desc !== '') {
+                    $notes_parts[] = 'Meta suggestions provided alongside noindex fix.';
+                }
+            } else {
+                $fix_type = 'META_TAG_UPDATE';
+                $apply_mode = 'REQUIRES_APPROVAL';
+                $action = array(
+                    'target_url' => $issue_url,
+                    'seo_title' => $meta_title,
+                    'meta_description' => $meta_desc
+                );
+                if ($focus_keyword !== '') {
+                    $action['yoast_focus_keyword'] = $focus_keyword;
+                }
+            }
+        } elseif ($action_type === 'CONTENT_EXPANSION') {
+            if ($content_addition !== '') {
+                $fix_type = 'CONTENT_EXPANSION';
+                $apply_mode = 'REQUIRES_APPROVAL';
+                $action = array(
+                    'target_url' => $issue_url,
+                    'seo_title' => $meta_title,
+                    'meta_description' => $meta_desc,
+                    'content_addition' => $content_addition
+                );
+                if ($focus_keyword !== '') {
+                    $action['yoast_focus_keyword'] = $focus_keyword;
+                }
+            } else {
+                $fix_type = 'NO_ACTION';
+                $apply_mode = 'NO_ACTION';
+            }
+        }
+
+        if ($target_post_id > 0) {
+            $action['post_id'] = $target_post_id;
+        }
+        if (!empty($notes_parts)) {
+            $action['notes_for_fix_engine'] = trim(implode(' ', $notes_parts));
+        }
+
+        $action = $this->sanitize_fix_action($fix_type, $action, $issue_url);
+        if ($fix_type !== 'NO_ACTION' && empty($action)) {
+            $fix_type = 'NO_ACTION';
+            $apply_mode = 'NO_ACTION';
+        }
+
+        return array(
+            'issue_type' => $issue_type,
+            'severity' => $severity,
+            'confidence' => $confidence,
+            'explanation' => $explanation,
+            'recommended' => array(
+                'primary_fix_type' => $fix_type,
+                'apply_mode' => $apply_mode,
+                'action' => $action
+            )
+        );
+    }
+
     private function normalize_fix_type($fix_type) {
         $fix_type = strtoupper(trim((string) $fix_type));
         $allowed = array(
@@ -2592,6 +3270,7 @@ class AISEO_Issue_Engine {
             'NOINDEX_TO_INDEX',
             'INDEX_TO_NOINDEX',
             'META_TAG_UPDATE',
+            'CONTENT_EXPANSION',
             'SCHEMA_JSONLD',
             'SCHEMA_PRODUCT',
             'SCHEMA_LOCALBIZ',
@@ -2613,6 +3292,8 @@ class AISEO_Issue_Engine {
             'robots_change' => array('add' => array(), 'remove' => array()),
             'seo_title' => '',
             'meta_description' => '',
+            'content_addition' => '',
+            'yoast_focus_keyword' => '',
             'schema_jsonld' => array(),
             'attachment_id' => 0,
             'image_alt' => '',
@@ -2676,7 +3357,32 @@ class AISEO_Issue_Engine {
             if (isset($action['meta_description'])) {
                 $clean['meta_description'] = sanitize_textarea_field((string) $action['meta_description']);
             }
-            if ($clean['seo_title'] === '' && $clean['meta_description'] === '') {
+            if (isset($action['yoast_focus_keyword'])) {
+                $clean['yoast_focus_keyword'] = sanitize_text_field((string) $action['yoast_focus_keyword']);
+            }
+            if ($clean['seo_title'] === '' && $clean['meta_description'] === '' && $clean['yoast_focus_keyword'] === '') {
+                return array();
+            }
+            if ($clean['post_id'] <= 0 && $clean['target_url'] === '') {
+                return array();
+            }
+            return $clean;
+        }
+
+        if ($fix_type === 'CONTENT_EXPANSION') {
+            if (isset($action['seo_title'])) {
+                $clean['seo_title'] = sanitize_text_field((string) $action['seo_title']);
+            }
+            if (isset($action['meta_description'])) {
+                $clean['meta_description'] = sanitize_textarea_field((string) $action['meta_description']);
+            }
+            if (isset($action['content_addition'])) {
+                $clean['content_addition'] = sanitize_textarea_field((string) $action['content_addition']);
+            }
+            if (isset($action['yoast_focus_keyword'])) {
+                $clean['yoast_focus_keyword'] = sanitize_text_field((string) $action['yoast_focus_keyword']);
+            }
+            if ($clean['content_addition'] === '') {
                 return array();
             }
             if ($clean['post_id'] <= 0 && $clean['target_url'] === '') {

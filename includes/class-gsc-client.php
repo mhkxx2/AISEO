@@ -67,6 +67,78 @@ class AISEO_GSC_Client {
         return array('ok' => true, 'rows' => $rows);
     }
 
+    public function get_primary_property() {
+        $settings = $this->get_settings();
+        $property = isset($settings['gsc_primary_property']) ? trim((string) $settings['gsc_primary_property']) : '';
+        return $property;
+    }
+
+    /**
+     * Fetch Performance Data from GSC (query + page).
+     */
+    public function get_performance_data($days = 30, $args = array()) {
+        $property_url = $this->get_primary_property();
+        if ($property_url === '') {
+            return array('ok' => false, 'error' => 'Missing primary property');
+        }
+
+        $days = (int) $days;
+        if ($days <= 0) {
+            $days = 30;
+        }
+        if ($days > 180) {
+            $days = 180;
+        }
+
+        $end_date = gmdate('Y-m-d');
+        $start_date = gmdate('Y-m-d', strtotime('-' . $days . ' days'));
+
+        $defaults = array(
+            'startDate' => $start_date,
+            'endDate' => $end_date,
+            'dimensions' => array('query', 'page'),
+            'rowLimit' => 1000,
+            'startRow' => 0,
+            'searchType' => 'web'
+        );
+
+        $payload = wp_parse_args(is_array($args) ? $args : array(), $defaults);
+        $resp = $this->fetch_search_analytics($property_url, $payload);
+        if (empty($resp['ok'])) {
+            $code = isset($resp['http_code']) ? (int) $resp['http_code'] : 0;
+            if ($code === 403) {
+                $resp['error'] = 'GSC access denied or insufficient permissions (HTTP 403).';
+            } elseif ($code === 429) {
+                $resp['error'] = 'GSC rate limited (HTTP 429). Please retry later.';
+            }
+            return $resp;
+        }
+
+        $rows = isset($resp['rows']) && is_array($resp['rows']) ? $resp['rows'] : array();
+        $items = array();
+        foreach ($rows as $row) {
+            if (!is_array($row) || empty($row['keys'][0]) || empty($row['keys'][1])) {
+                continue;
+            }
+            $items[] = array(
+                'query' => (string) $row['keys'][0],
+                'page' => (string) $row['keys'][1],
+                'clicks' => isset($row['clicks']) ? (float) $row['clicks'] : 0.0,
+                'impressions' => isset($row['impressions']) ? (float) $row['impressions'] : 0.0,
+                'ctr' => isset($row['ctr']) ? (float) $row['ctr'] : 0.0,
+                'position' => isset($row['position']) ? (float) $row['position'] : 0.0
+            );
+        }
+
+        return array(
+            'ok' => true,
+            'rows' => $rows,
+            'items' => $items,
+            'startDate' => $payload['startDate'],
+            'endDate' => $payload['endDate']
+        );
+    }
+
     public function inspect_url($property, $url, $language = 'en-US') {
         $property = (string) $property;
         $url = (string) $url;

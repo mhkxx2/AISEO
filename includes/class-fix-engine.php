@@ -39,6 +39,8 @@ class AISEO_Fix_Engine {
                 return $this->apply_robots_change($action, 'noindex');
             case 'META_TAG_UPDATE':
                 return $this->apply_meta_tag_update($action);
+            case 'CONTENT_EXPANSION':
+                return $this->apply_content_expansion($action);
             case 'SCHEMA_JSONLD':
                 return $this->apply_schema_jsonld($action);
             case 'SCHEMA_PRODUCT':
@@ -69,6 +71,8 @@ class AISEO_Fix_Engine {
                 return $this->rollback_robots_change($rollback);
             case 'META_TAG_UPDATE':
                 return $this->rollback_meta_tag_update($rollback);
+            case 'CONTENT_EXPANSION':
+                return $this->rollback_content_expansion($rollback);
             case 'SCHEMA_JSONLD':
                 return $this->rollback_schema_jsonld($rollback);
             case 'SCHEMA_PRODUCT':
@@ -285,13 +289,15 @@ class AISEO_Fix_Engine {
 
         $seo_title = isset($action['seo_title']) ? sanitize_text_field((string) $action['seo_title']) : '';
         $meta_desc = isset($action['meta_description']) ? sanitize_textarea_field((string) $action['meta_description']) : '';
-        if ($seo_title === '' && $meta_desc === '') {
-            return array('ok' => false, 'error' => 'META_TAG_UPDATE requires seo_title or meta_description');
+        $focus_keyword = isset($action['yoast_focus_keyword']) ? sanitize_text_field((string) $action['yoast_focus_keyword']) : '';
+        if ($seo_title === '' && $meta_desc === '' && $focus_keyword === '') {
+            return array('ok' => false, 'error' => 'META_TAG_UPDATE requires seo_title, meta_description, or yoast_focus_keyword');
         }
 
         $allow_override = class_exists('AISEO_Yoast_Integration') ? AISEO_Yoast_Integration::allow_existing_yoast_override() : false;
         $existing_yoast_title = class_exists('AISEO_Yoast_Integration') ? AISEO_Yoast_Integration::get_yoast_meta_value($post_id, 'title') : '';
         $existing_yoast_desc = class_exists('AISEO_Yoast_Integration') ? AISEO_Yoast_Integration::get_yoast_meta_value($post_id, 'metadesc') : '';
+        $existing_focus = class_exists('AISEO_Yoast_Integration') ? AISEO_Yoast_Integration::get_yoast_focus_keyword($post_id) : (string) get_post_meta($post_id, '_yoast_wpseo_focuskw', true);
 
         if (!$allow_override && $existing_yoast_title !== '') {
             $seo_title = '';
@@ -299,7 +305,10 @@ class AISEO_Fix_Engine {
         if (!$allow_override && $existing_yoast_desc !== '') {
             $meta_desc = '';
         }
-        if ($seo_title === '' && $meta_desc === '') {
+        if (!$allow_override && $existing_focus !== '') {
+            $focus_keyword = '';
+        }
+        if ($seo_title === '' && $meta_desc === '' && $focus_keyword === '') {
             return array('ok' => false, 'error' => 'Existing Yoast meta is present; override is disabled');
         }
 
@@ -312,7 +321,9 @@ class AISEO_Fix_Engine {
             'had_yoast_title' => metadata_exists('post', $post_id, '_yoast_wpseo_title'),
             'prev_yoast_title' => get_post_meta($post_id, '_yoast_wpseo_title', true),
             'had_yoast_desc' => metadata_exists('post', $post_id, '_yoast_wpseo_metadesc'),
-            'prev_yoast_desc' => get_post_meta($post_id, '_yoast_wpseo_metadesc', true)
+            'prev_yoast_desc' => get_post_meta($post_id, '_yoast_wpseo_metadesc', true),
+            'had_yoast_focuskw' => metadata_exists('post', $post_id, '_yoast_wpseo_focuskw'),
+            'prev_yoast_focuskw' => get_post_meta($post_id, '_yoast_wpseo_focuskw', true)
         );
 
         if ($seo_title !== '') {
@@ -331,6 +342,13 @@ class AISEO_Fix_Engine {
                 update_post_meta($post_id, '_yoast_wpseo_metadesc', $meta_desc);
             }
         }
+        if ($focus_keyword !== '') {
+            if (class_exists('AISEO_Yoast_Integration')) {
+                AISEO_Yoast_Integration::update_yoast_meta($post_id, 'focuskw', $focus_keyword);
+            } else {
+                update_post_meta($post_id, '_yoast_wpseo_focuskw', $focus_keyword);
+            }
+        }
 
         return array('ok' => true, 'rollback' => $rollback);
     }
@@ -345,6 +363,115 @@ class AISEO_Fix_Engine {
         $this->restore_post_meta($post_id, '_aiseo_override_metadesc', !empty($rollback['had_custom_desc']), isset($rollback['prev_custom_desc']) ? $rollback['prev_custom_desc'] : '');
         $this->restore_post_meta($post_id, '_yoast_wpseo_title', !empty($rollback['had_yoast_title']), isset($rollback['prev_yoast_title']) ? $rollback['prev_yoast_title'] : '');
         $this->restore_post_meta($post_id, '_yoast_wpseo_metadesc', !empty($rollback['had_yoast_desc']), isset($rollback['prev_yoast_desc']) ? $rollback['prev_yoast_desc'] : '');
+        $this->restore_post_meta($post_id, '_yoast_wpseo_focuskw', !empty($rollback['had_yoast_focuskw']), isset($rollback['prev_yoast_focuskw']) ? $rollback['prev_yoast_focuskw'] : '');
+
+        return array('ok' => true);
+    }
+
+    private function apply_content_expansion($action) {
+        $post_id = $this->resolve_post_id_from_action($action);
+        if ($post_id <= 0) {
+            return array('ok' => false, 'error' => 'Missing post_id and could not resolve URL');
+        }
+
+        $content_addition = isset($action['content_addition']) ? sanitize_textarea_field((string) $action['content_addition']) : '';
+        if ($content_addition === '') {
+            return array('ok' => false, 'error' => 'CONTENT_EXPANSION requires content_addition');
+        }
+
+        $seo_title = isset($action['seo_title']) ? sanitize_text_field((string) $action['seo_title']) : '';
+        $meta_desc = isset($action['meta_description']) ? sanitize_textarea_field((string) $action['meta_description']) : '';
+        $focus_keyword = isset($action['yoast_focus_keyword']) ? sanitize_text_field((string) $action['yoast_focus_keyword']) : '';
+
+        $allow_override = class_exists('AISEO_Yoast_Integration') ? AISEO_Yoast_Integration::allow_existing_yoast_override() : false;
+        $existing_yoast_title = class_exists('AISEO_Yoast_Integration') ? AISEO_Yoast_Integration::get_yoast_meta_value($post_id, 'title') : '';
+        $existing_yoast_desc = class_exists('AISEO_Yoast_Integration') ? AISEO_Yoast_Integration::get_yoast_meta_value($post_id, 'metadesc') : '';
+        $existing_focus = class_exists('AISEO_Yoast_Integration') ? AISEO_Yoast_Integration::get_yoast_focus_keyword($post_id) : (string) get_post_meta($post_id, '_yoast_wpseo_focuskw', true);
+
+        if (!$allow_override && $existing_yoast_title !== '') {
+            $seo_title = '';
+        }
+        if (!$allow_override && $existing_yoast_desc !== '') {
+            $meta_desc = '';
+        }
+        if (!$allow_override && $existing_focus !== '') {
+            $focus_keyword = '';
+        }
+
+        $current_content = (string) get_post_field('post_content', $post_id);
+        $rollback = array(
+            'post_id' => $post_id,
+            'prev_content' => $current_content,
+            'had_custom_title' => metadata_exists('post', $post_id, '_aiseo_override_title'),
+            'prev_custom_title' => get_post_meta($post_id, '_aiseo_override_title', true),
+            'had_custom_desc' => metadata_exists('post', $post_id, '_aiseo_override_metadesc'),
+            'prev_custom_desc' => get_post_meta($post_id, '_aiseo_override_metadesc', true),
+            'had_yoast_title' => metadata_exists('post', $post_id, '_yoast_wpseo_title'),
+            'prev_yoast_title' => get_post_meta($post_id, '_yoast_wpseo_title', true),
+            'had_yoast_desc' => metadata_exists('post', $post_id, '_yoast_wpseo_metadesc'),
+            'prev_yoast_desc' => get_post_meta($post_id, '_yoast_wpseo_metadesc', true),
+            'had_yoast_focuskw' => metadata_exists('post', $post_id, '_yoast_wpseo_focuskw'),
+            'prev_yoast_focuskw' => get_post_meta($post_id, '_yoast_wpseo_focuskw', true)
+        );
+
+        if (strpos($current_content, $content_addition) === false) {
+            $separator = $current_content !== '' ? "\n\n" : '';
+            $new_content = $current_content . $separator . $content_addition;
+            $updated = wp_update_post(array(
+                'ID' => $post_id,
+                'post_content' => $new_content
+            ), true);
+            if (is_wp_error($updated)) {
+                return array('ok' => false, 'error' => $updated->get_error_message());
+            }
+        }
+
+        if ($seo_title !== '') {
+            update_post_meta($post_id, '_aiseo_override_title', $seo_title);
+            if (class_exists('AISEO_Yoast_Integration')) {
+                AISEO_Yoast_Integration::update_yoast_meta($post_id, 'title', $seo_title);
+            } else {
+                update_post_meta($post_id, '_yoast_wpseo_title', $seo_title);
+            }
+        }
+        if ($meta_desc !== '') {
+            update_post_meta($post_id, '_aiseo_override_metadesc', $meta_desc);
+            if (class_exists('AISEO_Yoast_Integration')) {
+                AISEO_Yoast_Integration::update_yoast_meta($post_id, 'metadesc', $meta_desc);
+            } else {
+                update_post_meta($post_id, '_yoast_wpseo_metadesc', $meta_desc);
+            }
+        }
+        if ($focus_keyword !== '') {
+            if (class_exists('AISEO_Yoast_Integration')) {
+                AISEO_Yoast_Integration::update_yoast_meta($post_id, 'focuskw', $focus_keyword);
+            } else {
+                update_post_meta($post_id, '_yoast_wpseo_focuskw', $focus_keyword);
+            }
+        }
+
+        return array('ok' => true, 'rollback' => $rollback);
+    }
+
+    private function rollback_content_expansion($rollback) {
+        $post_id = isset($rollback['post_id']) ? (int) $rollback['post_id'] : 0;
+        if ($post_id <= 0) {
+            return array('ok' => false, 'error' => 'Missing post_id for rollback');
+        }
+        $prev_content = isset($rollback['prev_content']) ? (string) $rollback['prev_content'] : '';
+        $updated = wp_update_post(array(
+            'ID' => $post_id,
+            'post_content' => $prev_content
+        ), true);
+        if (is_wp_error($updated)) {
+            return array('ok' => false, 'error' => $updated->get_error_message());
+        }
+
+        $this->restore_post_meta($post_id, '_aiseo_override_title', !empty($rollback['had_custom_title']), isset($rollback['prev_custom_title']) ? $rollback['prev_custom_title'] : '');
+        $this->restore_post_meta($post_id, '_aiseo_override_metadesc', !empty($rollback['had_custom_desc']), isset($rollback['prev_custom_desc']) ? $rollback['prev_custom_desc'] : '');
+        $this->restore_post_meta($post_id, '_yoast_wpseo_title', !empty($rollback['had_yoast_title']), isset($rollback['prev_yoast_title']) ? $rollback['prev_yoast_title'] : '');
+        $this->restore_post_meta($post_id, '_yoast_wpseo_metadesc', !empty($rollback['had_yoast_desc']), isset($rollback['prev_yoast_desc']) ? $rollback['prev_yoast_desc'] : '');
+        $this->restore_post_meta($post_id, '_yoast_wpseo_focuskw', !empty($rollback['had_yoast_focuskw']), isset($rollback['prev_yoast_focuskw']) ? $rollback['prev_yoast_focuskw'] : '');
 
         return array('ok' => true);
     }
