@@ -18,7 +18,7 @@ class AISEO_Scheduler {
         if (!isset($schedules['aiseo_weekly'])) {
             $schedules['aiseo_weekly'] = array(
                 'interval' => 7 * DAY_IN_SECONDS,
-                'display' => 'AISEO Weekly'
+                'display' => __('AISEO Weekly', 'ai-seo-autofix')
             );
         }
         return $schedules;
@@ -28,7 +28,7 @@ class AISEO_Scheduler {
         if (!isset($schedules['aiseo_weekly'])) {
             $schedules['aiseo_weekly'] = array(
                 'interval' => 7 * DAY_IN_SECONDS,
-                'display' => 'AISEO Weekly'
+                'display' => __('AISEO Weekly', 'ai-seo-autofix')
             );
         }
         return $schedules;

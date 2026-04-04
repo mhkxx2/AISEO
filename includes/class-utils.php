@@ -4,6 +4,20 @@ if (!defined('ABSPATH')) {
 }
 
 class AISEO_Utils {
+    private static function is_truthy_option($value) {
+        if (is_bool($value)) {
+            return $value;
+        }
+        if (is_int($value) || is_float($value)) {
+            return ((int) $value) === 1;
+        }
+        if (is_string($value)) {
+            $normalized = strtolower(trim($value));
+            return in_array($normalized, array('1', 'true', 'yes', 'on'), true);
+        }
+        return false;
+    }
+
     public static function current_url() {
         $scheme = is_ssl() ? 'https' : 'http';
         $host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '';
@@ -81,5 +95,19 @@ class AISEO_Utils {
 
     public static function site_domain() {
         return self::get_domain(home_url());
+    }
+
+    public static function external_requests_allowed() {
+        $settings = get_option('aiseo_settings', array());
+        if (is_array($settings) && array_key_exists('allow_external_requests', $settings)) {
+            return self::is_truthy_option($settings['allow_external_requests']);
+        }
+
+        $flag = get_option('aiseo_allow_external', '');
+        if ($flag !== '') {
+            return self::is_truthy_option($flag);
+        }
+
+        return false;
     }
 }

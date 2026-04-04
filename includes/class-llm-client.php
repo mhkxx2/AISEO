@@ -22,7 +22,10 @@ class AISEO_LLM_Client {
     public function generate($prompt, $options = array()) {
         $prompt = trim((string) $prompt);
         if ($prompt === '') {
-            return array('ok' => false, 'error' => 'Prompt is empty');
+            return array('ok' => false, 'error' => __('Prompt is empty', 'ai-seo-autofix'));
+        }
+        if (!AISEO_Utils::external_requests_allowed()) {
+            return array('ok' => false, 'error' => __('External API requests are disabled in settings.', 'ai-seo-autofix'));
         }
 
         $preferred_provider = $this->normalize_provider(isset($options['provider']) ? $options['provider'] : $this->get_setting('llm_provider', 'openai'));
@@ -30,7 +33,7 @@ class AISEO_LLM_Client {
         if ($provider === '') {
             return array(
                 'ok' => false,
-                'error' => 'Missing LLM API key. Add OpenAI or Gemini API key in AI SEO AutoFix settings.',
+                'error' => __('Missing AI API key. Add OpenAI or Gemini API key in AI SEO AutoFix settings.', 'ai-seo-autofix'),
                 'provider' => $preferred_provider
             );
         }
@@ -46,10 +49,239 @@ class AISEO_LLM_Client {
         return $this->call_openai($prompt, $call_options);
     }
 
+    public function generate_gap_fill_content($keyword, $post_context = array(), $options = array()) {
+        $keyword = trim((string) $keyword);
+        if ($keyword === '') {
+            return array('ok' => false, 'error' => __('Missing keyword for gap fill generation', 'ai-seo-autofix'));
+        }
+
+        $prompt = $this->build_gap_fill_prompt($keyword, $post_context);
+        $call_options = is_array($options) ? $options : array();
+        if (!isset($call_options['temperature'])) {
+            $call_options['temperature'] = 0.3;
+        }
+        if (!isset($call_options['max_output_tokens'])) {
+            $call_options['max_output_tokens'] = 320;
+        }
+
+        $result = $this->generate($prompt, $call_options);
+        if (empty($result['ok'])) {
+            return $result;
+        }
+
+        $parsed = $this->parse_json_from_text(isset($result['text']) ? $result['text'] : '');
+        if (empty($parsed) || !is_array($parsed)) {
+            return array('ok' => false, 'error' => __('AI response did not include valid JSON for gap fill content.', 'ai-seo-autofix'), 'raw' => $result);
+        }
+
+        $heading = isset($parsed['heading']) ? sanitize_text_field((string) $parsed['heading']) : '';
+        $content = isset($parsed['content']) ? sanitize_textarea_field((string) $parsed['content']) : '';
+        $insertion = isset($parsed['insertion_point']) ? sanitize_text_field((string) $parsed['insertion_point']) : '';
+
+        if ($heading === '' || $content === '') {
+            return array('ok' => false, 'error' => __('AI response missing heading or content.', 'ai-seo-autofix'), 'raw' => $result);
+        }
+
+        return array(
+            'ok' => true,
+            'data' => array(
+                'heading' => $heading,
+                'content' => $content,
+                'insertion_point' => $insertion
+            ),
+            'raw' => $result
+        );
+    }
+
+    public function build_content_opportunity_prompt($context = array()) {
+        $context = is_array($context) ? $context : array();
+        $issue = isset($context['issue']) && is_array($context['issue']) ? $context['issue'] : array();
+        $evidence = isset($context['evidence']) && is_array($context['evidence']) ? $context['evidence'] : array();
+        $extra_context = isset($context['extra_context']) && is_array($context['extra_context']) ? $context['extra_context'] : array();
+        $site_context = isset($context['site_context']) && is_array($context['site_context']) ? $context['site_context'] : array();
+
+        $url = isset($issue['url']) ? (string) $issue['url'] : '';
+        $issue_type = isset($issue['issue_type']) ? strtoupper((string) $issue['issue_type']) : '';
+        $query = isset($evidence['query']) ? (string) $evidence['query'] : '';
+        $position = isset($evidence['avg_position']) ? (string) $evidence['avg_position'] : '';
+
+        $prompt = "Context: The page " . $url . " is ranking on position " . $position . " for the query '" . $query . "'. Goal: Move this page to Page 1.\n";
+        $prompt .= "Task:\n";
+        $prompt .= "- Provide a new SEO-optimized Page Title.\n";
+        $prompt .= "- Write a short Paragraph (50-80 words) that naturally includes the keyword '" . $query . "'.\n";
+        $prompt .= "- Suggest where to insert this paragraph (e.g., 'After the first H2'). Include the placement suggestion in the explanation.\n";
+        if ($issue_type === 'OPPORTUNITY_LOW_CTR') {
+            $prompt .= "- Because CTR is low, prioritize click-worthy Title/Meta updates. If you choose META_UPDATE, include the paragraph and placement in explanation and leave content_addition empty.\n";
+        } elseif ($issue_type === 'OPPORTUNITY_CONTENT_GAP') {
+            $prompt .= "- This is a content gap. Prefer CONTENT_EXPANSION and cover the topic directly.\n";
+        } elseif ($issue_type === 'OPPORTUNITY_STRIKING_DISTANCE') {
+            $prompt .= "- This is a quick win. Add the query to the start of the title and place it in the first H2 or first 100 words.\n";
+        }
+
+        $prompt .= "Return ONLY valid JSON in this exact structure (no extra text):\n";
+        $prompt .= "{\n";
+        $prompt .= "  \"action_type\": \"REDIRECT | META_UPDATE | CONTENT_EXPANSION | CANONICAL_FIX | NO_ACTION\",\n";
+        $prompt .= "  \"target_post_id\": 123,\n";
+        $prompt .= "  \"confidence_score\": 0.00,\n";
+        $prompt .= "  \"fix_data\": {\n";
+        $prompt .= "    \"redirect_url\": \"https://example.com/target-page\",\n";
+        $prompt .= "    \"new_title\": \"Optimized Title Here\",\n";
+        $prompt .= "    \"new_meta_desc\": \"Optimized Meta Description Here\",\n";
+        $prompt .= "    \"content_addition\": \"Suggested text to add to the post body...\",\n";
+        $prompt .= "    \"yoast_focus_keyword\": \"Suggested focus keyword\"\n";
+        $prompt .= "  },\n";
+        $prompt .= "  \"explanation\": \"Brief explanation in natural English of why this change is necessary based on GSC data.\"\n";
+        $prompt .= "}\n";
+        $prompt .= "Rules:\n";
+        $prompt .= "- Output only JSON.\n";
+        $prompt .= "- For META_UPDATE include new_title and new_meta_desc.\n";
+        $prompt .= "- For CONTENT_EXPANSION include new_title/new_meta_desc AND content_addition.\n";
+        $prompt .= "- content_addition should be plain text (no HTML).\n";
+        $prompt .= "- If target_post_id is unknown, return 0.\n";
+        $prompt .= "- If a field does not apply, return empty string.\n";
+
+        $prompt .= "Site context: " . wp_json_encode($site_context, JSON_UNESCAPED_SLASHES) . "\n";
+        $prompt .= "Issue: " . wp_json_encode($issue, JSON_UNESCAPED_SLASHES) . "\n";
+        $prompt .= "Evidence: " . wp_json_encode($evidence, JSON_UNESCAPED_SLASHES) . "\n";
+        $prompt .= "Extra context: " . wp_json_encode($extra_context, JSON_UNESCAPED_SLASHES) . "\n";
+
+        return $prompt;
+    }
+
+    public function build_striking_distance_prompt($context = array()) {
+        $context = is_array($context) ? $context : array();
+        $issue = isset($context['issue']) && is_array($context['issue']) ? $context['issue'] : array();
+        $evidence = isset($context['evidence']) && is_array($context['evidence']) ? $context['evidence'] : array();
+        $extra_context = isset($context['extra_context']) && is_array($context['extra_context']) ? $context['extra_context'] : array();
+
+        $issue_type = isset($issue['issue_type']) ? strtoupper((string) $issue['issue_type']) : '';
+        $keyword = isset($evidence['query']) ? (string) $evidence['query'] : '';
+        $position = isset($evidence['avg_position']) ? (string) $evidence['avg_position'] : '';
+        $current_title = isset($extra_context['current_title']) ? (string) $extra_context['current_title'] : '';
+        $intro_text = isset($extra_context['intro_text']) ? (string) $extra_context['intro_text'] : '';
+        $short_desc = isset($extra_context['short_description']) ? (string) $extra_context['short_description'] : '';
+        $post_type = isset($extra_context['post_type']) ? (string) $extra_context['post_type'] : '';
+
+        $title_issue = in_array($issue_type, array('STRIKING_DISTANCE_TITLE_FIX', 'SD_MISSING_IN_TITLE'), true);
+        $intro_issue = in_array($issue_type, array('STRIKING_DISTANCE_INTRO_FIX', 'SD_MISSING_IN_INTRO'), true);
+        $depth_issue = in_array($issue_type, array('STRIKING_DISTANCE_DEPTH_BOOST', 'SD_CONTENT_DEPTH'), true);
+
+        if ($title_issue) {
+            $prompt = "Context: My page is ranking #" . $position . " for '" . $keyword . "'.\n";
+            if ($current_title !== '') {
+                $prompt .= "Current Title: '" . $current_title . "'.\n";
+            }
+            $prompt .= "Task: Rewrite the SEO Title to include '" . $keyword . "' near the start.\n";
+            $prompt .= "Constraints: Keep it under 60 characters. Make it high-CTR.\n";
+            $prompt .= "Output JSON only: { \"suggested_title\": \"...\" }\n";
+            return $prompt;
+        }
+
+        if ($intro_issue) {
+            if ($post_type === 'product') {
+                $prompt = "Context: My product page is ranking #" . $position . " for '" . $keyword . "'.\n";
+                if ($short_desc !== '') {
+                    $prompt .= "Current Short Description: \"" . $short_desc . "\"\n";
+                }
+                $prompt .= "Task: Rewrite the short description to naturally include '" . $keyword . "' in the first sentence.\n";
+                $prompt .= "Focus on sales conversion. Preserve existing HTML tags such as <ul>, <li>, <strong> if present.\n";
+                $prompt .= "Output JSON only: { \"suggested_intro\": \"...\" }\n";
+                return $prompt;
+            }
+
+            $prompt = "Context: My page is ranking #" . $position . " for '" . $keyword . "'.\n";
+            if ($intro_text !== '') {
+                $prompt .= "Current Intro: \"" . $intro_text . "\"\n";
+            }
+            $prompt .= "Task: Rewrite the intro paragraph to naturally include '" . $keyword . "' in the first sentence.\n";
+            $prompt .= "Keep the tone professional.\n";
+            $prompt .= "Output JSON only: { \"suggested_intro\": \"...\" }\n";
+            return $prompt;
+        }
+
+        if ($depth_issue) {
+            $prompt = "Context: Ranking #" . $position . " for '" . $keyword . "' but content is thin.\n";
+            $prompt .= "Task: Write a new FAQ Question & Answer pair (approx 80 words) focusing exactly on '" . $keyword . "'.\n";
+            $prompt .= "Output JSON only: { \"faq_question\": \"...\", \"faq_answer\": \"...\" }\n";
+            return $prompt;
+        }
+
+        $fallback = "Context: The page is ranking #" . $position . " for '" . $keyword . "'. Task: Provide one concise on-page improvement.\n";
+        $fallback .= "Output JSON only: { \"suggested_title\": \"...\" }\n";
+        return $fallback;
+    }
+
+    public function build_low_ctr_prompt($context = array()) {
+        $context = is_array($context) ? $context : array();
+        $issue = isset($context['issue']) && is_array($context['issue']) ? $context['issue'] : array();
+        $evidence = isset($context['evidence']) && is_array($context['evidence']) ? $context['evidence'] : array();
+        $extra_context = isset($context['extra_context']) && is_array($context['extra_context']) ? $context['extra_context'] : array();
+
+        $keyword = isset($evidence['query']) ? (string) $evidence['query'] : '';
+        $current_title = isset($extra_context['current_title']) ? (string) $extra_context['current_title'] : '';
+        $current_meta = isset($extra_context['current_meta_desc']) ? (string) $extra_context['current_meta_desc'] : '';
+        $focus_keyword = isset($extra_context['yoast_focus_keyword']) ? (string) $extra_context['yoast_focus_keyword'] : '';
+        if ($focus_keyword === '' && isset($issue['yoast_focus_keyword'])) {
+            $focus_keyword = (string) $issue['yoast_focus_keyword'];
+        }
+        $post_type = isset($extra_context['post_type']) ? (string) $extra_context['post_type'] : '';
+
+        $prompt = "System: You are a World-Class Copywriter specialized in High-CTR Headlines.\n";
+        $prompt .= "Context:\n";
+        $prompt .= "Keyword: " . $keyword . "\n";
+        if ($focus_keyword !== '') {
+            $prompt .= "Focus Keyphrase (must include): " . $focus_keyword . "\n";
+        }
+        if ($post_type !== '') {
+            $prompt .= "Post Type: " . $post_type . "\n";
+        }
+        if ($current_title !== '') {
+            $prompt .= "Current Title: " . $current_title . "\n";
+        }
+        if ($current_meta !== '') {
+            $prompt .= "Current Meta: " . $current_meta . "\n";
+        }
+        $prompt .= "Task:\n";
+        $prompt .= "- Write a New SEO Title (Max 60 chars). Use power words or brackets () to increase attention.\n";
+        $prompt .= "- Write a New Meta Description (Max 155 chars). It must act as a hook and include a Call to Action (CTA).\n";
+        if ($focus_keyword !== '') {
+            $prompt .= "- The focus keyphrase must appear in BOTH title and meta description.\n";
+        }
+        if ($post_type === 'product') {
+            $prompt .= "- This is a product page. Keep strong purchase intent. Do NOT remove offers/CTAs already present in the current title/meta (e.g., Buy, Price, Free Delivery, Warranty, UAE, Sale).\n";
+            $prompt .= "- Avoid generic slogans that reduce shopping intent. Keep the product model/brand intact.\n";
+        }
+        $prompt .= "Goal: Make the user feel compelled to click.\n";
+        $prompt .= "Output JSON only: { \"suggested_title\": \"...\", \"suggested_meta\": \"...\" }\n";
+        return $prompt;
+    }
+
+    private function build_gap_fill_prompt($keyword, $post_context) {
+        $post_context = is_array($post_context) ? $post_context : array();
+        $title = isset($post_context['post_title']) ? (string) $post_context['post_title'] : '';
+        $excerpt = isset($post_context['post_excerpt']) ? (string) $post_context['post_excerpt'] : '';
+
+        $prompt = "You are an SEO Content Expert. Task: The user's page is ranking for the keyword \"" . $keyword . "\", but this keyword is missing from the page content. Goal: Write a high-quality, natural section to fill this gap.\n";
+        if ($title !== '') {
+            $prompt .= "Context: The page title is \"" . $title . "\".\n";
+        }
+        if ($excerpt !== '') {
+            $prompt .= "Excerpt: " . $excerpt . "\n";
+        }
+        $prompt .= "Instructions:\n";
+        $prompt .= "- Write a catchy H2 Heading containing the keyword.\n";
+        $prompt .= "- Write a 60-80 word paragraph that explains this topic and includes the keyword naturally.\n";
+        $prompt .= "- Provide a suggestion on where to insert this (e.g., \"After the Introduction\" or \"Before the Conclusion\").\n";
+        $prompt .= "Output JSON only:\n";
+        $prompt .= "{ \"heading\": \"...\", \"content\": \"...\", \"insertion_point\": \"...\" }\n";
+
+        return $prompt;
+    }
+
     private function call_openai($prompt, $options) {
         $api_key = trim((string) $this->get_setting('openai_api_key', ''));
         if ($api_key === '') {
-            return array('ok' => false, 'error' => 'Missing OpenAI API key', 'provider' => 'openai');
+            return array('ok' => false, 'error' => __('Missing OpenAI API key', 'ai-seo-autofix'), 'provider' => 'openai');
         }
 
         $model = self::OPENAI_DEFAULT_MODEL;
@@ -58,7 +290,7 @@ class AISEO_LLM_Client {
         }
         $model = trim($model);
         if ($model === '') {
-            return array('ok' => false, 'error' => 'Missing OpenAI model', 'provider' => 'openai');
+            return array('ok' => false, 'error' => __('Missing OpenAI model', 'ai-seo-autofix'), 'provider' => 'openai');
         }
 
         $endpoint = self::OPENAI_DEFAULT_ENDPOINT;
@@ -84,7 +316,7 @@ class AISEO_LLM_Client {
 
         $text = $this->extract_openai_text($result['data']);
         if ($text === '') {
-            return array('ok' => false, 'error' => 'OpenAI response did not contain text output', 'provider' => 'openai', 'model' => $model, 'http_code' => $result['code'], 'raw' => $result['data']);
+            return array('ok' => false, 'error' => __('OpenAI response did not contain text output', 'ai-seo-autofix'), 'provider' => 'openai', 'model' => $model, 'http_code' => $result['code'], 'raw' => $result['data']);
         }
 
         return array('ok' => true, 'provider' => 'openai', 'model' => $model, 'text' => $text, 'raw' => $result['data']);
@@ -93,7 +325,7 @@ class AISEO_LLM_Client {
     private function call_gemini($prompt, $options) {
         $api_key = trim((string) $this->get_setting('gemini_api_key', ''));
         if ($api_key === '') {
-            return array('ok' => false, 'error' => 'Missing Gemini API key', 'provider' => 'gemini');
+            return array('ok' => false, 'error' => __('Missing Gemini API key', 'ai-seo-autofix'), 'provider' => 'gemini');
         }
 
         $model = self::GEMINI_DEFAULT_MODEL;
@@ -102,7 +334,7 @@ class AISEO_LLM_Client {
         }
         $model = trim(preg_replace('~^models/~i', '', $model));
         if ($model === '') {
-            return array('ok' => false, 'error' => 'Missing Gemini model', 'provider' => 'gemini');
+            return array('ok' => false, 'error' => __('Missing Gemini model', 'ai-seo-autofix'), 'provider' => 'gemini');
         }
 
         $endpoint = sprintf(self::GEMINI_DEFAULT_ENDPOINT, rawurlencode($model));
@@ -139,12 +371,12 @@ class AISEO_LLM_Client {
             $blocked = (string) $result['data']['promptFeedback']['blockReason'];
         }
         if ($blocked !== '') {
-            return array('ok' => false, 'error' => 'Gemini blocked the prompt: ' . $blocked, 'provider' => 'gemini', 'model' => $model, 'raw' => $result['data']);
+            return array('ok' => false, 'error' => sprintf(__('Gemini blocked the prompt: %s', 'ai-seo-autofix'), $blocked), 'provider' => 'gemini', 'model' => $model, 'raw' => $result['data']);
         }
 
         $text = $this->extract_gemini_text($result['data']);
         if ($text === '') {
-            return array('ok' => false, 'error' => 'Gemini response did not contain text output', 'provider' => 'gemini', 'model' => $model, 'http_code' => $result['code'], 'raw' => $result['data']);
+            return array('ok' => false, 'error' => __('Gemini response did not contain text output', 'ai-seo-autofix'), 'provider' => 'gemini', 'model' => $model, 'http_code' => $result['code'], 'raw' => $result['data']);
         }
 
         return array('ok' => true, 'provider' => 'gemini', 'model' => $model, 'text' => $text, 'raw' => $result['data']);
@@ -250,9 +482,176 @@ class AISEO_LLM_Client {
             return (string) $result['data']['error']['status'];
         }
         if (!empty($result['raw_body'])) {
-            return 'HTTP ' . $result['code'] . ': ' . trim($result['raw_body']);
+            return sprintf(__('HTTP %1$d: %2$s', 'ai-seo-autofix'), (int) $result['code'], trim($result['raw_body']));
         }
-        return 'HTTP ' . (int) $result['code'] . ' error';
+        return sprintf(__('HTTP %d error', 'ai-seo-autofix'), (int) $result['code']);
+    }
+
+    private function parse_json_from_text($text) {
+        $text = trim((string) $text);
+        if ($text === '') {
+            return array();
+        }
+        $candidates = array();
+        $candidates[] = $text;
+
+        if (preg_match_all('/```(?:json)?\\s*([\\s\\S]*?)```/i', $text, $matches)) {
+            foreach ($matches[1] as $block) {
+                $block = trim((string) $block);
+                if ($block !== '') {
+                    $candidates[] = $block;
+                }
+            }
+        }
+
+        $object_slice = $this->extract_json_slice($text, '{', '}');
+        if ($object_slice !== '') {
+            $candidates[] = $object_slice;
+        }
+        $array_slice = $this->extract_json_slice($text, '[', ']');
+        if ($array_slice !== '') {
+            $candidates[] = $array_slice;
+        }
+
+        $candidates = array_values(array_unique($candidates));
+        foreach ($candidates as $candidate) {
+            $data = $this->decode_json_candidate($candidate);
+            if (is_array($data)) {
+                return $data;
+            }
+        }
+
+        return array();
+    }
+
+    private function decode_json_candidate($candidate) {
+        $candidate = trim((string) $candidate);
+        if ($candidate === '') {
+            return array();
+        }
+        $data = json_decode($candidate, true);
+        if (is_array($data)) {
+            return $data;
+        }
+        $repaired = $this->repair_json_text($candidate);
+        if ($repaired !== '' && $repaired !== $candidate) {
+            $data = json_decode($repaired, true);
+            if (is_array($data)) {
+                return $data;
+            }
+        }
+        return array();
+    }
+
+    private function extract_json_slice($text, $open, $close) {
+        $text = (string) $text;
+        $start = strpos($text, $open);
+        if ($start === false) {
+            return '';
+        }
+        $depth = 0;
+        $in_string = false;
+        $escape = false;
+        $len = strlen($text);
+        for ($i = $start; $i < $len; $i++) {
+            $ch = $text[$i];
+            if ($in_string) {
+                if ($escape) {
+                    $escape = false;
+                    continue;
+                }
+                if ($ch === '\\') {
+                    $escape = true;
+                    continue;
+                }
+                if ($ch === '"') {
+                    $in_string = false;
+                }
+                continue;
+            }
+            if ($ch === '"') {
+                $in_string = true;
+                continue;
+            }
+            if ($ch === $open) {
+                $depth += 1;
+            } elseif ($ch === $close) {
+                $depth -= 1;
+                if ($depth === 0) {
+                    return substr($text, $start, $i - $start + 1);
+                }
+            }
+        }
+
+        $end = strrpos($text, $close);
+        if ($end !== false && $end > $start) {
+            return substr($text, $start, $end - $start + 1);
+        }
+
+        return '';
+    }
+
+    private function repair_json_text($json) {
+        $json = trim((string) $json);
+        if ($json === '') {
+            return '';
+        }
+        $json = preg_replace('/^\\xEF\\xBB\\xBF/', '', $json);
+        $json = $this->escape_json_control_chars($json);
+        $json = preg_replace('/,\\s*([}\\]])/', '$1', $json);
+
+        if (strpos($json, '"') === false && strpos($json, "'") !== false) {
+            $json = preg_replace("/'([^'\\\\]*(?:\\\\.[^'\\\\]*)*)'/", '\"$1\"', $json);
+        }
+
+        return trim((string) $json);
+    }
+
+    private function escape_json_control_chars($json) {
+        $out = '';
+        $in_string = false;
+        $escape = false;
+        $len = strlen((string) $json);
+        for ($i = 0; $i < $len; $i++) {
+            $ch = $json[$i];
+            if ($in_string) {
+                if ($escape) {
+                    $out .= $ch;
+                    $escape = false;
+                    continue;
+                }
+                if ($ch === '\\') {
+                    $out .= $ch;
+                    $escape = true;
+                    continue;
+                }
+                if ($ch === '"') {
+                    $out .= $ch;
+                    $in_string = false;
+                    continue;
+                }
+                if ($ch === "\r") {
+                    continue;
+                }
+                if ($ch === "\n") {
+                    $out .= '\\n';
+                    continue;
+                }
+                if ($ch === "\t") {
+                    $out .= '\\t';
+                    continue;
+                }
+                $out .= $ch;
+                continue;
+            }
+
+            if ($ch === '"') {
+                $in_string = true;
+            }
+            $out .= $ch;
+        }
+
+        return $out;
     }
 
     private function normalize_provider($provider) {

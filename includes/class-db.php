@@ -96,6 +96,22 @@ class AISEO_DB {
 
     }
 
+    public function drop_tables() {
+        $tables = array(
+            'aiseo_gsc_properties',
+            'aiseo_snapshots',
+            'aiseo_issues',
+            'aiseo_fixes',
+            'aiseo_settings',
+            'aiseo_keywords',
+            'aiseo_serp_runs',
+            'aiseo_serp_positions'
+        );
+        foreach ($tables as $table) {
+            $this->wpdb->query('DROP TABLE IF EXISTS ' . $this->table($table));
+        }
+    }
+
     public function insert_issue($issue) {
         $table = $this->table('aiseo_issues');
         $data = array(
@@ -166,6 +182,16 @@ class AISEO_DB {
         $table = $this->table('aiseo_issues');
         $limit = (int) $limit;
         return $this->wpdb->get_results($this->wpdb->prepare("SELECT * FROM $table ORDER BY created_at DESC LIMIT %d", $limit));
+    }
+
+    public function get_open_issues($limit = 500) {
+        $table = $this->table('aiseo_issues');
+        $limit = (int) $limit;
+        $sql = $this->wpdb->prepare(
+            "SELECT * FROM $table WHERE status IN ('new','open','pending') ORDER BY created_at DESC LIMIT %d",
+            $limit
+        );
+        return $this->wpdb->get_results($sql);
     }
 
     public function replace_gsc_properties($user_id, $properties) {

@@ -23,6 +23,9 @@ class AISEO_GitHub_Updater {
         if (empty($transient) || empty($transient->checked)) {
             return $transient;
         }
+        if (!AISEO_Utils::external_requests_allowed()) {
+            return $transient;
+        }
 
         $repo = $this->get_repo();
         if ($repo === '') {
@@ -55,6 +58,9 @@ class AISEO_GitHub_Updater {
         if ($action !== 'plugin_information') {
             return $result;
         }
+        if (!AISEO_Utils::external_requests_allowed()) {
+            return $result;
+        }
 
         $slug = isset($args->slug) ? (string) $args->slug : '';
         if ($slug !== dirname($this->plugin_basename)) {
@@ -67,15 +73,15 @@ class AISEO_GitHub_Updater {
         }
 
         $info = new stdClass();
-        $info->name = 'AI SEO AutoFix';
+        $info->name = __('AI SEO AutoFix', 'ai-seo-autofix');
         $info->slug = $slug;
         $info->version = $release['version'];
-        $info->author = 'Mudassar Hussain';
+        $info->author = __('Mudassar Hussain', 'ai-seo-autofix');
         $info->homepage = 'https://waflowz.com';
         $info->download_link = $release['zipball_url'];
         $info->sections = array(
-            'description' => 'AI SEO AutoFix plugin updates from GitHub releases.',
-            'changelog' => !empty($release['body']) ? wp_kses_post($release['body']) : 'Release details are not available.'
+            'description' => __('AI SEO AutoFix plugin updates from GitHub releases.', 'ai-seo-autofix'),
+            'changelog' => !empty($release['body']) ? wp_kses_post($release['body']) : __('Release details are not available.', 'ai-seo-autofix')
         );
         $info->last_updated = !empty($release['published_at']) ? $release['published_at'] : '';
 
@@ -108,6 +114,9 @@ class AISEO_GitHub_Updater {
     }
 
     private function get_latest_release() {
+        if (!AISEO_Utils::external_requests_allowed()) {
+            return array();
+        }
         $cached = get_transient($this->cache_key);
         if (is_array($cached)) {
             return $cached;
@@ -160,6 +169,9 @@ class AISEO_GitHub_Updater {
     }
 
     private function get_latest_tag() {
+        if (!AISEO_Utils::external_requests_allowed()) {
+            return array();
+        }
         $repo = $this->get_repo();
         if ($repo === '') {
             return array();
@@ -213,8 +225,7 @@ class AISEO_GitHub_Updater {
             return $code_token;
         }
 
-        $settings = $this->get_settings();
-        return isset($settings['github_token']) ? trim((string) $settings['github_token']) : '';
+        return '';
     }
 
     private function get_settings() {

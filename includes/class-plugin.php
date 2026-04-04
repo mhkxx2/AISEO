@@ -26,6 +26,7 @@ class AISEO_Plugin {
     }
 
     public function init() {
+        add_action('init', array($this, 'load_textdomain'));
         $this->db = new AISEO_DB();
         $this->auth = new AISEO_Auth();
         $this->gsc = new AISEO_GSC_Client($this->auth);
@@ -35,7 +36,13 @@ class AISEO_Plugin {
         $this->updater = new AISEO_GitHub_Updater(AISEO_AUTOFIX_PATH . 'ai-seo-autofix.php');
         $this->yoast = new AISEO_Yoast_Integration($this->fix_engine);
         $this->scheduler = new AISEO_Scheduler($this->issue_engine);
-        $this->admin = new AISEO_Admin_UI($this->issue_engine, $this->fix_engine, $this->db, $this->llm);
+        if (is_admin()) {
+            $this->admin = new AISEO_Admin_UI($this->issue_engine, $this->fix_engine, $this->db, $this->llm);
+        }
+    }
+
+    public function load_textdomain() {
+        load_plugin_textdomain('ai-seo-autofix', false, dirname(plugin_basename(AISEO_AUTOFIX_PATH . 'ai-seo-autofix.php')) . '/languages');
     }
 
     public static function activate() {

@@ -123,7 +123,7 @@ class AISEO_Yoast_Integration {
 
     public static function upsert_yoast_redirect($source_url, $target_url, $type = '301') {
         if (!class_exists('WPSEO_Redirect_Manager')) {
-            return array('ok' => false, 'error' => 'Yoast redirect manager not available');
+            return array('ok' => false, 'error' => __('Yoast redirect manager not available', 'ai-seo-autofix'));
         }
         $source_path = (string) wp_parse_url((string) $source_url, PHP_URL_PATH);
         if ($source_path === '') {
@@ -131,7 +131,7 @@ class AISEO_Yoast_Integration {
         }
         $target_url = trim((string) $target_url);
         if ($target_url === '' || $source_path === '') {
-            return array('ok' => false, 'error' => 'Missing source or target');
+            return array('ok' => false, 'error' => __('Missing source or target', 'ai-seo-autofix'));
         }
 
         try {
@@ -167,19 +167,19 @@ class AISEO_Yoast_Integration {
             return array('ok' => false, 'error' => $e->getMessage());
         }
 
-        return array('ok' => false, 'error' => 'Could not call Yoast redirect API');
+        return array('ok' => false, 'error' => __('Could not call Yoast redirect API', 'ai-seo-autofix'));
     }
 
     public static function remove_yoast_redirect($source_url) {
         if (!class_exists('WPSEO_Redirect_Manager')) {
-            return array('ok' => false, 'error' => 'Yoast redirect manager not available');
+            return array('ok' => false, 'error' => __('Yoast redirect manager not available', 'ai-seo-autofix'));
         }
         $source_path = (string) wp_parse_url((string) $source_url, PHP_URL_PATH);
         if ($source_path === '') {
             $source_path = (string) $source_url;
         }
         if ($source_path === '') {
-            return array('ok' => false, 'error' => 'Missing source');
+            return array('ok' => false, 'error' => __('Missing source', 'ai-seo-autofix'));
         }
 
         try {
@@ -212,7 +212,7 @@ class AISEO_Yoast_Integration {
             return array('ok' => false, 'error' => $e->getMessage());
         }
 
-        return array('ok' => false, 'error' => 'Could not call Yoast redirect delete API');
+        return array('ok' => false, 'error' => __('Could not call Yoast redirect delete API', 'ai-seo-autofix'));
     }
 
     public function inject_into_yoast_schema($data) {

@@ -17,6 +17,10 @@ class AISEO_GSC_Client {
         $this->auth = $auth;
     }
 
+    private function external_requests_allowed() {
+        return AISEO_Utils::external_requests_allowed();
+    }
+
     public function list_properties() {
         $resp = $this->api_get('/sites');
         if (!$resp['ok']) {
@@ -27,13 +31,13 @@ class AISEO_GSC_Client {
     }
 
     public function fetch_signals($property, $date_range) {
-        return array('ok' => false, 'error' => 'Signals endpoint not implemented');
+        return array('ok' => false, 'error' => __('Signals endpoint not implemented', 'ai-seo-autofix'));
     }
 
     public function fetch_sitemaps($property) {
         $property = (string) $property;
         if ($property === '') {
-            return array('ok' => false, 'error' => 'Missing property');
+            return array('ok' => false, 'error' => __('Missing property', 'ai-seo-autofix'));
         }
         $resp = $this->api_get('/sites/' . rawurlencode($property) . '/sitemaps');
         if (!$resp['ok']) {
@@ -46,7 +50,7 @@ class AISEO_GSC_Client {
     public function fetch_search_analytics($property, $args = array()) {
         $property = (string) $property;
         if ($property === '') {
-            return array('ok' => false, 'error' => 'Missing property');
+            return array('ok' => false, 'error' => __('Missing property', 'ai-seo-autofix'));
         }
 
         $defaults = array(
@@ -67,6 +71,31 @@ class AISEO_GSC_Client {
         return array('ok' => true, 'rows' => $rows);
     }
 
+    public function fetch_crawl_error_samples($property, $category = 'blockedByRobots', $platform = 'web') {
+        $property = (string) $property;
+        if ($property === '') {
+            return array('ok' => false, 'error' => __('Missing property', 'ai-seo-autofix'));
+        }
+
+        $category = $category !== '' ? (string) $category : 'blockedByRobots';
+        $platform = $platform !== '' ? (string) $platform : 'web';
+        $path = '/sites/' . rawurlencode($property) . '/urlCrawlErrorsSamples/' . rawurlencode($category) . '?platform=' . rawurlencode($platform);
+
+        $resp = $this->api_get($path);
+        if (!$resp['ok']) {
+            if (isset($resp['http_code']) && in_array((int) $resp['http_code'], array(404, 410), true)) {
+                $resp['error_code'] = 'endpoint_unavailable';
+            }
+            return $resp;
+        }
+
+        $items = isset($resp['data']['urlCrawlErrorSample']) && is_array($resp['data']['urlCrawlErrorSample'])
+            ? $resp['data']['urlCrawlErrorSample']
+            : array();
+
+        return array('ok' => true, 'items' => $items);
+    }
+
     public function get_primary_property() {
         $settings = $this->get_settings();
         $property = isset($settings['gsc_primary_property']) ? trim((string) $settings['gsc_primary_property']) : '';
@@ -79,7 +108,7 @@ class AISEO_GSC_Client {
     public function get_performance_data($days = 30, $args = array()) {
         $property_url = $this->get_primary_property();
         if ($property_url === '') {
-            return array('ok' => false, 'error' => 'Missing primary property');
+            return array('ok' => false, 'error' => __('Missing primary property', 'ai-seo-autofix'));
         }
 
         $days = (int) $days;
@@ -107,9 +136,9 @@ class AISEO_GSC_Client {
         if (empty($resp['ok'])) {
             $code = isset($resp['http_code']) ? (int) $resp['http_code'] : 0;
             if ($code === 403) {
-                $resp['error'] = 'GSC access denied or insufficient permissions (HTTP 403).';
+                $resp['error'] = __('GSC access denied or insufficient permissions (HTTP 403).', 'ai-seo-autofix');
             } elseif ($code === 429) {
-                $resp['error'] = 'GSC rate limited (HTTP 429). Please retry later.';
+                $resp['error'] = __('GSC rate limited (HTTP 429). Please retry later.', 'ai-seo-autofix');
             }
             return $resp;
         }
@@ -143,7 +172,10 @@ class AISEO_GSC_Client {
         $property = (string) $property;
         $url = (string) $url;
         if ($property === '' || $url === '') {
-            return array('ok' => false, 'error' => 'Missing property or inspection URL');
+            return array('ok' => false, 'error' => __('Missing property or inspection URL', 'ai-seo-autofix'));
+        }
+        if (!$this->external_requests_allowed()) {
+            return array('ok' => false, 'error' => __('External API requests are disabled in settings.', 'ai-seo-autofix'));
         }
 
         $token = $this->get_access_token();
@@ -183,7 +215,7 @@ class AISEO_GSC_Client {
         $property = (string) $property;
         $sitemap_url = (string) $sitemap_url;
         if ($property === '' || $sitemap_url === '') {
-            return array('ok' => false, 'error' => 'Missing property or sitemap URL');
+            return array('ok' => false, 'error' => __('Missing property or sitemap URL', 'ai-seo-autofix'));
         }
         $path = '/sites/' . rawurlencode($property) . '/sitemaps/' . rawurlencode($sitemap_url);
         $resp = $this->api_put($path);
@@ -203,7 +235,7 @@ class AISEO_GSC_Client {
         }
 
         if ($client_id === '' || $client_secret === '') {
-            return array('ok' => false, 'error' => 'Missing GSC client credentials');
+            return array('ok' => false, 'error' => __('Missing GSC client credentials', 'ai-seo-autofix'));
         }
 
         $params = array(
@@ -230,7 +262,7 @@ class AISEO_GSC_Client {
             $redirect_uri = admin_url('admin-post.php?action=aiseo_gsc_oauth');
         }
         if ($client_id === '' || $client_secret === '') {
-            return array('ok' => false, 'error' => 'Missing GSC client credentials');
+            return array('ok' => false, 'error' => __('Missing GSC client credentials', 'ai-seo-autofix'));
         }
 
         $body = array(
@@ -302,6 +334,9 @@ class AISEO_GSC_Client {
     }
 
     private function api_get($path) {
+        if (!$this->external_requests_allowed()) {
+            return array('ok' => false, 'error' => __('External API requests are disabled in settings.', 'ai-seo-autofix'));
+        }
         $token = $this->get_access_token();
         if (isset($token['error'])) {
             return $token;
@@ -320,6 +355,9 @@ class AISEO_GSC_Client {
     }
 
     private function api_post($path, $body) {
+        if (!$this->external_requests_allowed()) {
+            return array('ok' => false, 'error' => __('External API requests are disabled in settings.', 'ai-seo-autofix'));
+        }
         $token = $this->get_access_token();
         if (isset($token['error'])) {
             return $token;
@@ -340,6 +378,9 @@ class AISEO_GSC_Client {
     }
 
     private function api_put($path) {
+        if (!$this->external_requests_allowed()) {
+            return array('ok' => false, 'error' => __('External API requests are disabled in settings.', 'ai-seo-autofix'));
+        }
         $token = $this->get_access_token();
         if (isset($token['error'])) {
             return $token;
@@ -359,6 +400,9 @@ class AISEO_GSC_Client {
     }
 
     private function oauth_post($url, $body) {
+        if (!$this->external_requests_allowed()) {
+            return array('ok' => false, 'error' => __('External API requests are disabled in settings.', 'ai-seo-autofix'));
+        }
         $resp = wp_remote_post($url, array(
             'timeout' => 30,
             'headers' => array(
@@ -381,7 +425,7 @@ class AISEO_GSC_Client {
             $data = array();
         }
         if ($code < 200 || $code >= 300) {
-            $message = 'HTTP ' . $code;
+            $message = sprintf(__('HTTP %d', 'ai-seo-autofix'), $code);
             if (!empty($data['error']['message'])) {
                 $message .= ': ' . $data['error']['message'];
             } elseif (!empty($data['error_description'])) {
@@ -389,17 +433,35 @@ class AISEO_GSC_Client {
             } elseif (!empty($data['error'])) {
                 $message .= ': ' . $data['error'];
             } elseif ($body) {
-                $message .= ': ' . trim($body);
+                $snippet = $this->sanitize_error_body($body);
+                if ($snippet !== '') {
+                    $message .= ': ' . $snippet;
+                }
             }
             return array('ok' => false, 'error' => $message, 'http_code' => $code);
         }
         return array('ok' => true, 'data' => $data);
     }
 
+    private function sanitize_error_body($body) {
+        $body = trim((string) $body);
+        if ($body === '') {
+            return '';
+        }
+        $max_len = 220;
+        $looks_html = (stripos($body, '<!doctype') !== false || stripos($body, '<html') !== false);
+        $text = $looks_html ? wp_strip_all_tags($body) : $body;
+        $text = preg_replace('/\s+/', ' ', (string) $text);
+        if (strlen($text) > $max_len) {
+            $text = substr($text, 0, $max_len) . '...';
+        }
+        return trim($text);
+    }
+
     private function get_access_token() {
         $tokens = $this->auth->get_tokens();
         if (empty($tokens['access_token'])) {
-            return array('ok' => false, 'error' => 'Missing access token');
+            return array('ok' => false, 'error' => __('Missing access token', 'ai-seo-autofix'));
         }
 
         $expires_at = 0;
@@ -409,7 +471,7 @@ class AISEO_GSC_Client {
 
         if ($expires_at > 0 && time() > ($expires_at - 60)) {
             if (empty($tokens['refresh_token'])) {
-                return array('ok' => false, 'error' => 'Access token expired');
+                return array('ok' => false, 'error' => __('Access token expired', 'ai-seo-autofix'));
             }
             $refreshed = $this->refresh_access_token($tokens['refresh_token']);
             if (isset($refreshed['error'])) {
@@ -433,7 +495,7 @@ class AISEO_GSC_Client {
         $client_id = isset($settings['gsc_client_id']) ? trim((string) $settings['gsc_client_id']) : '';
         $client_secret = isset($settings['gsc_client_secret']) ? trim((string) $settings['gsc_client_secret']) : '';
         if ($client_id === '' || $client_secret === '') {
-            return array('ok' => false, 'error' => 'Missing GSC client credentials');
+            return array('ok' => false, 'error' => __('Missing GSC client credentials', 'ai-seo-autofix'));
         }
 
         $body = array(
