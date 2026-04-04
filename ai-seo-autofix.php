@@ -6,6 +6,7 @@
  * Author: Mudassar Hussain
  * Author URI: https://waflowz.com
  * Text Domain: ai-seo-autofix
+ * Domain Path: /languages
  * Requires at least: 6.0
  * Requires PHP: 7.4
  */
@@ -34,6 +35,7 @@ if (file_exists($autoload)) {
 require_once AISEO_AUTOFIX_PATH . 'includes/class-utils.php';
 require_once AISEO_AUTOFIX_PATH . 'includes/class-db.php';
 require_once AISEO_AUTOFIX_PATH . 'includes/class-auth.php';
+require_once AISEO_AUTOFIX_PATH . 'includes/class-robots-checker.php';
 require_once AISEO_AUTOFIX_PATH . 'includes/class-llm-client.php';
 require_once AISEO_AUTOFIX_PATH . 'includes/class-updater.php';
 require_once AISEO_AUTOFIX_PATH . 'includes/class-gsc-client.php';
