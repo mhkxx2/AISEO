@@ -1516,8 +1516,8 @@ class AISEO_Admin_UI {
         echo '<div class="aiseo-card aiseo-form-card">';
         echo '<h2>' . esc_html__('Data & Privacy', 'ai-seo-autofix') . '</h2>';
         echo '<table class="form-table aiseo-form-table">';
-        echo '<tr><th scope="row">' . esc_html__('Allow External API Calls', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="allow_external_requests" value="1" ' . checked('1', $allow_external_requests, false) . '> ' . esc_html__('Enable Google Search Console, PageSpeed Insights, OpenAI/Gemini, and update checks', 'ai-seo-autofix') . '</label>';
-        echo '<p class="description">' . esc_html__('Required to fetch GSC data, run AI analysis, PSI checks, and update lookups.', 'ai-seo-autofix') . '</p></td></tr>';
+        echo '<tr><th scope="row">' . esc_html__('Allow External API Calls', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="allow_external_requests" value="1" ' . checked('1', $allow_external_requests, false) . '> ' . esc_html__('Enable Google Search Console, PageSpeed Insights, and OpenAI/Gemini requests', 'ai-seo-autofix') . '</label>';
+        echo '<p class="description">' . esc_html__('Required to fetch GSC data, run AI analysis, and perform PSI checks.', 'ai-seo-autofix') . '</p></td></tr>';
         echo '<tr><th scope="row">' . esc_html__('Delete Data on Uninstall', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="delete_data_on_uninstall" value="1" ' . checked('1', $delete_data_on_uninstall, false) . '> ' . esc_html__('Remove plugin tables, options, and transients when uninstalling', 'ai-seo-autofix') . '</label></td></tr>';
         echo '</table>';
         echo '</div>';
@@ -2274,11 +2274,6 @@ class AISEO_Admin_UI {
         $settings['gsc_client_secret'] = isset($_POST['gsc_client_secret']) ? sanitize_text_field($_POST['gsc_client_secret']) : '';
         $settings['gsc_redirect_uri'] = isset($_POST['gsc_redirect_uri']) ? esc_url_raw($_POST['gsc_redirect_uri']) : '';
         $settings['gsc_primary_property'] = isset($_POST['gsc_primary_property']) ? sanitize_text_field($_POST['gsc_primary_property']) : '';
-
-        $settings['github_repo'] = isset($_POST['github_repo']) ? sanitize_text_field($_POST['github_repo']) : '';
-        if (isset($settings['github_token'])) {
-            unset($settings['github_token']);
-        }
 
         $settings['llm_provider'] = isset($_POST['llm_provider']) && $_POST['llm_provider'] === 'gemini' ? 'gemini' : 'openai';
         $settings['openai_api_key'] = isset($_POST['openai_api_key']) ? sanitize_text_field(wp_unslash($_POST['openai_api_key'])) : '';
