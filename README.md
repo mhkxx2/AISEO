@@ -237,21 +237,6 @@ When Yoast is active, the plugin can:
 
 If Yoast is not active, the plugin can still render its own description and schema output on singular content.
 
-## GitHub Updates
-
-The plugin contains a GitHub release updater and defaults to the repository:
-
-`mhkxx2/AISEO`
-
-By code, the updater can be controlled with these constants:
-
-```php
-define('AISEO_GITHUB_REPO', 'owner/repo');
-define('AISEO_GITHUB_TOKEN', 'your-token');
-```
-
-Update checks are skipped when external requests are disabled.
-
 ## Repository Structure
 
 ```text
