@@ -1757,13 +1757,14 @@ class AISEO_Admin_UI {
             echo '<div class="' . esc_attr($notice_class) . '"><p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             $provider_label = isset($llm_test['provider']) ? (string) $llm_test['provider'] : '';
             $model_label = isset($llm_test['model']) ? (string) $llm_test['model'] : '';
-            $status_label = !empty($llm_test['ok']) ? esc_html__('Success', 'ai-seo-autofix') : esc_html__('Failed', 'ai-seo-autofix');
-            echo sprintf( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
-                /* translators: %1$s: text, %2$s: text, %3$s: text */ esc_html__('AI Test (%1$s %2$s): %3$s', 'ai-seo-autofix'),
-                esc_html($provider_label),
-                esc_html($model_label),
+            $status_label = !empty($llm_test['ok']) ? __('Success', 'ai-seo-autofix') : __('Failed', 'ai-seo-autofix');
+            echo esc_html(sprintf(
+                /* translators: %1$s: provider name, %2$s: model name, %3$s: test result */
+                __('AI Test (%1$s %2$s): %3$s', 'ai-seo-autofix'),
+                $provider_label,
+                $model_label,
                 $status_label
-            );
+            ));
             if (!empty($llm_test['error'])) {
                 echo ' ' . sprintf(/* translators: %s: text */ esc_html__('Error: %s', 'ai-seo-autofix'), esc_html($llm_test['error'])); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             }
