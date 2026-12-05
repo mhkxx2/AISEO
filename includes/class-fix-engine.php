@@ -603,6 +603,18 @@ class AISEO_Fix_Engine {
         return array('ok' => true);
     }
 
+    private function commerce_blog_error($post_id, $action, $text) {
+        $url = '';
+        if (is_array($action) && !empty($action['target_url'])) {
+            $url = (string) $action['target_url'];
+        }
+        $surface = AISEO_Utils::page_surface((int) $post_id, $url);
+        if (!AISEO_Utils::is_commerce_surface($surface) || !AISEO_Utils::is_blog_copy($text)) {
+            return '';
+        }
+        return __('This copy is written like a blog post. WooCommerce pages need product or collection copy. Run AI Analyze again.', 'ai-seo-autofix');
+    }
+
     private function apply_meta_tag_update($action) {
         $post_id = $this->resolve_post_id_from_action($action);
         if ($post_id <= 0) {
@@ -614,6 +626,14 @@ class AISEO_Fix_Engine {
         $focus_keyword = isset($action['yoast_focus_keyword']) ? sanitize_text_field((string) $action['yoast_focus_keyword']) : '';
         if ($seo_title === '' && $meta_desc === '' && $focus_keyword === '') {
             return array('ok' => false, 'error' => __('META_TAG_UPDATE requires seo_title, meta_description, or yoast_focus_keyword', 'ai-seo-autofix'));
+        }
+        $blog_error = $this->commerce_blog_error($post_id, $action, $seo_title . ' ' . $meta_desc);
+        if ($blog_error !== '') {
+            $seo_title = '';
+            $meta_desc = '';
+            if ($focus_keyword === '') {
+                return array('ok' => false, 'error' => $blog_error);
+            }
         }
 
         $allow_override = class_exists('AISEO_Yoast_Integration') ? AISEO_Yoast_Integration::allow_existing_yoast_override() : false;
@@ -701,6 +721,10 @@ class AISEO_Fix_Engine {
         if ($intro_new === '') {
             return array('ok' => false, 'error' => __('INTRO_UPDATE requires intro_new', 'ai-seo-autofix'));
         }
+        $blog_error = $this->commerce_blog_error($post_id, $action, $intro_new);
+        if ($blog_error !== '') {
+            return array('ok' => false, 'error' => $blog_error);
+        }
 
         $current_content = (string) get_post_field('post_content', $post_id);
         $rollback = array(
@@ -757,6 +781,10 @@ class AISEO_Fix_Engine {
         if ($short_desc_new === '') {
             return array('ok' => false, 'error' => __('SHORT_DESC_UPDATE requires short_desc_new', 'ai-seo-autofix'));
         }
+        $blog_error = $this->commerce_blog_error($post_id, $action, $short_desc_new);
+        if ($blog_error !== '') {
+            return array('ok' => false, 'error' => $blog_error);
+        }
 
         $prev_excerpt = (string) get_post_field('post_excerpt', $post_id);
         $rollback = array(
@@ -798,13 +826,25 @@ class AISEO_Fix_Engine {
         }
 
         $content_addition = isset($action['content_addition']) ? sanitize_textarea_field((string) $action['content_addition']) : '';
-        if ($content_addition === '') {
-            return array('ok' => false, 'error' => __('CONTENT_EXPANSION requires content_addition', 'ai-seo-autofix'));
-        }
-
         $seo_title = isset($action['seo_title']) ? sanitize_text_field((string) $action['seo_title']) : '';
         $meta_desc = isset($action['meta_description']) ? sanitize_textarea_field((string) $action['meta_description']) : '';
         $focus_keyword = isset($action['yoast_focus_keyword']) ? sanitize_text_field((string) $action['yoast_focus_keyword']) : '';
+        if ($content_addition === '') {
+            return array('ok' => false, 'error' => __('CONTENT_EXPANSION requires content_addition', 'ai-seo-autofix'));
+        }
+        $blog_error = $this->commerce_blog_error($post_id, $action, $content_addition . ' ' . $seo_title . ' ' . $meta_desc);
+        if ($blog_error !== '') {
+            if (AISEO_Utils::is_blog_copy($content_addition)) {
+                $content_addition = '';
+            }
+            if (AISEO_Utils::is_blog_copy($seo_title . ' ' . $meta_desc)) {
+                $seo_title = '';
+                $meta_desc = '';
+            }
+            if ($content_addition === '' && $seo_title === '' && $meta_desc === '' && $focus_keyword === '') {
+                return array('ok' => false, 'error' => $blog_error);
+            }
+        }
 
         $allow_override = class_exists('AISEO_Yoast_Integration') ? AISEO_Yoast_Integration::allow_existing_yoast_override() : false;
         $existing_yoast_title = class_exists('AISEO_Yoast_Integration') ? AISEO_Yoast_Integration::get_yoast_meta_value($post_id, 'title') : '';
@@ -837,7 +877,7 @@ class AISEO_Fix_Engine {
             'prev_yoast_focuskw' => get_post_meta($post_id, '_yoast_wpseo_focuskw', true)
         );
 
-        if (strpos($current_content, $content_addition) === false) {
+        if ($content_addition !== '' && strpos($current_content, $content_addition) === false) {
             $separator = $current_content !== '' ? "\n\n" : '';
             $new_content = $current_content . $separator . $content_addition;
             $updated = wp_update_post(array(

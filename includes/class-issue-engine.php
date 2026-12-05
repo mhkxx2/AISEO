@@ -553,12 +553,17 @@ class AISEO_Issue_Engine {
                 continue;
             }
 
+            $surface = AISEO_Utils::page_surface($post_id, $url);
+            if (in_array($surface, array('store', 'collection'), true)) {
+                continue;
+            }
+
             if ($this->post_has_schema_type($post_id, array('article', 'blogposting', 'faqpage'))) {
                 continue;
             }
 
             $faq_items = $this->extract_faq_items($post->post_content);
-            $schema_type = count($faq_items) >= 2 ? 'FAQPage' : 'BlogPosting';
+            $schema_type = count($faq_items) >= 2 ? 'FAQPage' : ($post->post_type === 'post' ? 'BlogPosting' : 'Article');
             $schema = $schema_type === 'FAQPage'
                 ? $this->build_faq_schema($post, $faq_items)
                 : $this->build_article_schema($post);
@@ -1188,6 +1193,9 @@ class AISEO_Issue_Engine {
         }
 
         $content = (string) get_post_field('post_content', $post_id);
+        if (get_post_type($post_id) === 'product') {
+            $content .= ' ' . (string) get_post_field('post_excerpt', $post_id);
+        }
         $content_plain = strtolower(wp_strip_all_tags($content));
         $content_plain = preg_replace('/\s+/', ' ', $content_plain);
         $content_normalized = $this->normalize_content_for_match($content_plain);
@@ -1255,6 +1263,14 @@ class AISEO_Issue_Engine {
             }
 
             if (!$found && $impressions > 50 && !isset($found_types['MISSING_CONTENT_GAP'])) {
+                $surface = AISEO_Utils::page_surface($post_id, $url);
+                if ($surface === 'product') {
+                    $gap_recommendation = sprintf(__('Add "%s" to the product short description or a spec line. Do not add a blog heading.', 'ai-seo-autofix'), $keyword);
+                } elseif (AISEO_Utils::is_commerce_surface($surface)) {
+                    $gap_recommendation = sprintf(__('Add "%s" to the collection description in one short shopping paragraph. Do not add a blog heading.', 'ai-seo-autofix'), $keyword);
+                } else {
+                    $gap_recommendation = sprintf(__('Add a paragraph about "%s" and include it in an H2 heading.', 'ai-seo-autofix'), $keyword);
+                }
                 $issues[] = array(
                     'type' => 'MISSING_CONTENT_GAP',
                     'keyword' => $keyword,
@@ -1263,7 +1279,7 @@ class AISEO_Issue_Engine {
                     'ctr' => $ctr,
                     'current_pos' => $position,
                     'url' => $url,
-                    'recommendation' => sprintf(__('Add a paragraph about "%s" and include it in an H2 heading.', 'ai-seo-autofix'), $keyword)
+                    'recommendation' => $gap_recommendation
                 );
                 $found_types['MISSING_CONTENT_GAP'] = true;
             }
@@ -1357,9 +1373,16 @@ class AISEO_Issue_Engine {
             }
 
             $in_title = $this->keyword_in_text($keyword, $title);
-            $recommendation = $in_title
-                ? sprintf(__('"%s" is on page 1 with a weak click rate. Rewrite the title and meta description so the result is more specific and clickable.', 'ai-seo-autofix'), $keyword)
-                : sprintf(__('High impressions but low CTR for "%s". Add the query to the title and write a clearer meta description.', 'ai-seo-autofix'), $keyword);
+            $surface = AISEO_Utils::page_surface($post_id, $url);
+            if (AISEO_Utils::is_commerce_surface($surface)) {
+                $recommendation = $in_title
+                    ? sprintf(__('"%s" is on page 1 with a weak click rate. Rewrite the title and meta as a product offer: what is sold, the price or delivery, and a buy action.', 'ai-seo-autofix'), $keyword)
+                    : sprintf(__('High impressions but low CTR for "%s". Put the product query in the title and write a meta description that sells this page.', 'ai-seo-autofix'), $keyword);
+            } else {
+                $recommendation = $in_title
+                    ? sprintf(__('"%s" is on page 1 with a weak click rate. Rewrite the title and meta description so the result is more specific and clickable.', 'ai-seo-autofix'), $keyword)
+                    : sprintf(__('High impressions but low CTR for "%s". Add the query to the title and write a clearer meta description.', 'ai-seo-autofix'), $keyword);
+            }
 
             $issues[] = array(
                 'type' => 'OPPORTUNITY_LOW_CTR',
@@ -1412,6 +1435,7 @@ class AISEO_Issue_Engine {
 
         $issues = array();
         $found_types = array();
+        $surface = AISEO_Utils::page_surface($post_id, get_permalink($post_id));
 
         foreach ($rows as $row) {
             if (!is_array($row)) {
@@ -1453,7 +1477,7 @@ class AISEO_Issue_Engine {
                     'ctr' => $ctr,
                     'current_pos' => $position,
                     'url' => $url,
-                    'recommendation' => sprintf(__('Keyword "%s" missing from title. Add it near the beginning.', 'ai-seo-autofix'), $keyword)
+                    'recommendation' => $this->striking_recommendation($surface, 'title', $keyword)
                 );
                 $found_types['SD_MISSING_IN_TITLE'] = true;
                 continue;
@@ -1468,7 +1492,7 @@ class AISEO_Issue_Engine {
                     'ctr' => $ctr,
                     'current_pos' => $position,
                     'url' => $url,
-                    'recommendation' => sprintf(__('Keyword "%s" missing in the intro. Add it in the first sentence.', 'ai-seo-autofix'), $keyword)
+                    'recommendation' => $this->striking_recommendation($surface, 'intro', $keyword)
                 );
                 $found_types['SD_MISSING_IN_INTRO'] = true;
                 continue;
@@ -1483,7 +1507,7 @@ class AISEO_Issue_Engine {
                     'ctr' => $ctr,
                     'current_pos' => $position,
                     'url' => $url,
-                    'recommendation' => sprintf(__('Add a dedicated H2 or FAQ for "%s" to deepen relevance.', 'ai-seo-autofix'), $keyword)
+                    'recommendation' => $this->striking_recommendation($surface, 'depth', $keyword)
                 );
                 $found_types['SD_CONTENT_DEPTH'] = true;
                 continue;
@@ -1498,7 +1522,7 @@ class AISEO_Issue_Engine {
                     'ctr' => $ctr,
                     'current_pos' => $position,
                     'url' => $url,
-                    'recommendation' => sprintf(__('"%s" is ranking between positions 10 and 30. Strengthen the title, intro, and a dedicated section to push it onto page 1.', 'ai-seo-autofix'), $keyword)
+                    'recommendation' => $this->striking_recommendation($surface, 'striking', $keyword)
                 );
                 $found_types['STRIKING_DISTANCE_OPTIMIZATION'] = true;
             }
@@ -1509,6 +1533,44 @@ class AISEO_Issue_Engine {
         }
 
         return $issues;
+    }
+
+    private function striking_recommendation($surface, $kind, $keyword) {
+        $commerce = AISEO_Utils::is_commerce_surface($surface);
+        if ($kind === 'title') {
+            if ($surface === 'product') {
+                return sprintf(__('"%s" is missing from the product title. Put the product query near the start, with price, delivery, or warranty.', 'ai-seo-autofix'), $keyword);
+            }
+            if ($commerce) {
+                return sprintf(__('"%s" is missing from the shop title. Put the product range near the start.', 'ai-seo-autofix'), $keyword);
+            }
+            return sprintf(__('Keyword "%s" missing from title. Add it near the beginning.', 'ai-seo-autofix'), $keyword);
+        }
+        if ($kind === 'intro') {
+            if ($surface === 'product') {
+                return sprintf(__('"%s" is missing from the product short description. Add it in the first sentence, with a buy or delivery detail.', 'ai-seo-autofix'), $keyword);
+            }
+            if ($commerce) {
+                return sprintf(__('"%s" is missing from the collection description. Add it in the first sentence of what this shop sells.', 'ai-seo-autofix'), $keyword);
+            }
+            return sprintf(__('Keyword "%s" missing in the intro. Add it in the first sentence.', 'ai-seo-autofix'), $keyword);
+        }
+        if ($kind === 'depth') {
+            if ($surface === 'product') {
+                return sprintf(__('Add a short product answer for "%s" covering specs, delivery, or warranty. Do not add a blog section.', 'ai-seo-autofix'), $keyword);
+            }
+            if ($commerce) {
+                return sprintf(__('Add one short collection paragraph for "%s" naming the products and the offer. Do not add a blog article.', 'ai-seo-autofix'), $keyword);
+            }
+            return sprintf(__('Add a dedicated H2 or FAQ for "%s" to deepen relevance.', 'ai-seo-autofix'), $keyword);
+        }
+        if ($surface === 'product') {
+            return sprintf(__('"%s" is ranking between positions 10 and 30. Put it in the product title and the short description.', 'ai-seo-autofix'), $keyword);
+        }
+        if ($commerce) {
+            return sprintf(__('"%s" is ranking between positions 10 and 30. Put it in the shop title and a short collection description.', 'ai-seo-autofix'), $keyword);
+        }
+        return sprintf(__('"%s" is ranking between positions 10 and 30. Strengthen the title, intro, and a dedicated section to push it onto page 1.', 'ai-seo-autofix'), $keyword);
     }
 
     private function get_intro_text_for_post($post, $limit = 100) {
@@ -5152,6 +5214,8 @@ class AISEO_Issue_Engine {
             }
             $extra_context['canonical_current'] = get_permalink($post_id);
         }
+        $extra_context['page_surface'] = AISEO_Utils::page_surface($post_id, $issue_data['url']);
+        $extra_context['woocommerce'] = AISEO_Utils::is_commerce_surface($extra_context['page_surface']);
         if ($issue_data['url'] !== '') {
             $best = $this->find_best_redirect_candidate($issue_data['url']);
             if (!empty($best['url'])) {
@@ -5163,7 +5227,7 @@ class AISEO_Issue_Engine {
         $extra_json = $this->truncate_text(wp_json_encode($extra_context, JSON_UNESCAPED_SLASHES), 4000);
 
         $issue_type_key = strtoupper((string) $issue_data['issue_type']);
-        if (in_array($issue_type_key, array('OPPORTUNITY_STRIKING_DISTANCE', 'OPPORTUNITY_LOW_CTR', 'OPPORTUNITY_CONTENT_GAP', 'MISSING_CONTENT_GAP', 'CTR_OPTIMIZATION_NEEDED', 'STRIKING_DISTANCE', 'STRIKING_DISTANCE_TITLE_FIX', 'STRIKING_DISTANCE_INTRO_FIX', 'STRIKING_DISTANCE_DEPTH_BOOST', 'SD_MISSING_IN_TITLE', 'SD_MISSING_IN_INTRO', 'SD_CONTENT_DEPTH'), true)) {
+        if (in_array($issue_type_key, array('OPPORTUNITY_STRIKING_DISTANCE', 'OPPORTUNITY_LOW_CTR', 'OPPORTUNITY_CONTENT_GAP', 'MISSING_CONTENT_GAP', 'CTR_OPTIMIZATION_NEEDED', 'STRIKING_DISTANCE', 'STRIKING_DISTANCE_OPTIMIZATION', 'STRIKING_DISTANCE_TITLE_FIX', 'STRIKING_DISTANCE_INTRO_FIX', 'STRIKING_DISTANCE_DEPTH_BOOST', 'SD_MISSING_IN_TITLE', 'SD_MISSING_IN_INTRO', 'SD_CONTENT_DEPTH'), true)) {
             $client = $this->llm ? $this->llm : new AISEO_LLM_Client();
             $sd_types = array('STRIKING_DISTANCE_TITLE_FIX', 'STRIKING_DISTANCE_INTRO_FIX', 'STRIKING_DISTANCE_DEPTH_BOOST', 'SD_MISSING_IN_TITLE', 'SD_MISSING_IN_INTRO', 'SD_CONTENT_DEPTH');
             if (method_exists($client, 'build_striking_distance_prompt') && in_array($issue_type_key, $sd_types, true)) {
@@ -5207,9 +5271,16 @@ class AISEO_Issue_Engine {
         $prompt .= "- Low CTR: Rewrite Title/Meta Description to be more click-worthy.\n";
         $prompt .= "- Content decay: Suggest a new paragraph or FAQ addition to regain authority.\n";
         $prompt .= "- Keyword gaps: Suggest missing high-impression keywords and natural placements.\n";
-        $prompt .= "- If issue_type is STRIKING_DISTANCE: start new_title with the high-impression query and add an Expert Tip or FAQ in content_addition.\n";
-        $prompt .= "- If issue_type is STRIKING_DISTANCE_OPTIMIZATION: include the query at the start of new_title and add it to the first H2 via content_addition.\n";
-        $prompt .= "- If issue_type is CONTENT_DECAY: prioritize content_addition and refresh snippet copy.\n";
+        $surface = isset($extra_context['page_surface']) ? (string) $extra_context['page_surface'] : 'article';
+        if (AISEO_Utils::is_commerce_surface($surface)) {
+            $prompt .= "- This URL is a WooCommerce " . $surface . " page. Do not write a blog post, guide, roundup, or alternatives article.\n";
+            $prompt .= "- Titles and meta descriptions must sell the product or collection. content_addition, when needed, is a short product or collection description, never an H2 article.\n";
+            $prompt .= "- If the query is about alternatives or competitors, keep this shop as the place to buy.\n";
+        } else {
+            $prompt .= "- If issue_type is STRIKING_DISTANCE: start new_title with the high-impression query and add an Expert Tip or FAQ in content_addition.\n";
+            $prompt .= "- If issue_type is STRIKING_DISTANCE_OPTIMIZATION: include the query at the start of new_title and add it to the first H2 via content_addition.\n";
+            $prompt .= "- If issue_type is CONTENT_DECAY: prioritize content_addition and refresh snippet copy.\n";
+        }
         $prompt .= "Operational Constraints:\n";
         $prompt .= "- Yoast compatibility: suggest values for _yoast_wpseo_title and _yoast_wpseo_metadesc.\n";
         $prompt .= "- Safety: Never redirect to an irrelevant page. If no match found, suggest parent category.\n";
@@ -5611,6 +5682,12 @@ class AISEO_Issue_Engine {
             }
         }
 
+        $surface = AISEO_Utils::page_surface($post_id, $issue_url);
+        if (AISEO_Utils::is_commerce_surface($surface) && AISEO_Utils::is_blog_copy($new_title . ' ' . $new_meta)) {
+            $new_title = '';
+            $new_meta = '';
+        }
+
         if ($new_title !== '') {
             $new_title = $this->truncate_chars($new_title, 60);
         }
@@ -5705,6 +5782,10 @@ class AISEO_Issue_Engine {
                     $old_title = (string) get_the_title($post_id);
                 }
             }
+            $surface = AISEO_Utils::page_surface($post_id, $issue_url);
+            if ($new_title !== '' && AISEO_Utils::is_commerce_surface($surface) && AISEO_Utils::is_blog_copy($new_title)) {
+                $new_title = '';
+            }
             if ($new_title !== '') {
                 $fix_type = 'META_TAG_UPDATE';
                 $action['seo_title'] = $new_title;
@@ -5730,6 +5811,10 @@ class AISEO_Issue_Engine {
                     $old_intro = wp_trim_words(wp_strip_all_tags($content), 60, '...');
                 }
             }
+            $surface = AISEO_Utils::page_surface($post_id, $issue_url);
+            if ($new_intro !== '' && AISEO_Utils::is_commerce_surface($surface) && AISEO_Utils::is_blog_copy($new_intro)) {
+                $new_intro = '';
+            }
             if ($new_intro !== '') {
                 if ($post_type === 'product') {
                     $fix_type = 'SHORT_DESC_UPDATE';
@@ -5748,6 +5833,11 @@ class AISEO_Issue_Engine {
         } elseif (in_array($issue_key, array('STRIKING_DISTANCE_DEPTH_BOOST', 'SD_CONTENT_DEPTH'), true)) {
             $question = isset($analysis['faq_question']) ? sanitize_text_field((string) $analysis['faq_question']) : '';
             $answer = isset($analysis['faq_answer']) ? sanitize_textarea_field((string) $analysis['faq_answer']) : '';
+            $surface = AISEO_Utils::page_surface($post_id, $issue_url);
+            if ($question !== '' && $answer !== '' && AISEO_Utils::is_commerce_surface($surface) && AISEO_Utils::is_blog_copy($question . ' ' . $answer)) {
+                $question = '';
+                $answer = '';
+            }
             if ($question !== '' && $answer !== '') {
                 $fix_type = 'CONTENT_EXPANSION';
                 $action['content_addition'] = "FAQ: " . $question . "\n" . $answer;
@@ -5852,6 +5942,21 @@ class AISEO_Issue_Engine {
         $meta_desc = isset($fix_data['new_meta_desc']) ? (string) $fix_data['new_meta_desc'] : (isset($fix_data['meta_desc']) ? (string) $fix_data['meta_desc'] : '');
         $content_addition = isset($fix_data['content_addition']) ? (string) $fix_data['content_addition'] : '';
         $focus_keyword = isset($fix_data['yoast_focus_keyword']) ? (string) $fix_data['yoast_focus_keyword'] : '';
+        $evidence = isset($issue['evidence_json']) ? $this->decode_evidence($issue['evidence_json']) : array();
+        $surface_post_id = $target_post_id > 0 ? $target_post_id : $this->resolve_issue_post_id($issue, is_array($evidence) ? $evidence : array());
+        $surface = AISEO_Utils::page_surface($surface_post_id, $issue_url);
+        if (AISEO_Utils::is_commerce_surface($surface)) {
+            if (AISEO_Utils::is_blog_copy($meta_title . ' ' . $meta_desc)) {
+                $meta_title = '';
+                $meta_desc = '';
+            }
+            if (AISEO_Utils::is_blog_copy($content_addition)) {
+                $content_addition = '';
+            }
+            if ($action_type === 'CONTENT_EXPANSION' && $content_addition === '' && ($meta_title !== '' || $meta_desc !== '')) {
+                $action_type = 'META_UPDATE';
+            }
+        }
 
         $notes_parts = array();
         if ($content_addition !== '') {

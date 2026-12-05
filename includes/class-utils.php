@@ -108,6 +108,123 @@ class AISEO_Utils {
         return defined('WPSEO_VERSION');
     }
 
+    /**
+     * product, store, collection, article, or page.
+     * WooCommerce products, the shop, the store homepage, product archives, and other store pages are commercial.
+     * Blog posts stay articles, including on a store that also has a blog.
+     * A site without WooCommerce keeps the article and page behavior.
+     */
+    public static function page_surface($post_id = 0, $url = '') {
+        $post_id = (int) $post_id;
+        $post_type = ($post_id > 0 && function_exists('get_post_type')) ? (string) get_post_type($post_id) : '';
+        $woo = function_exists('post_type_exists') && post_type_exists('product');
+        if ($post_type === 'product') {
+            return 'product';
+        }
+        if ($woo && self::is_store_front($post_id, $url)) {
+            return 'store';
+        }
+        if ($woo && self::is_product_archive_url($url)) {
+            return 'collection';
+        }
+        if ($post_type === 'post') {
+            return 'article';
+        }
+        if ($woo && $post_type === 'page') {
+            return 'collection';
+        }
+        return $post_type === 'page' ? 'page' : 'article';
+    }
+
+    public static function is_commerce_surface($surface) {
+        return in_array((string) $surface, array('product', 'store', 'collection'), true);
+    }
+
+    public static function is_blog_copy($text) {
+        $text = strtolower(trim(wp_strip_all_tags((string) $text)));
+        if ($text === '') {
+            return false;
+        }
+        $phrases = array(
+            'in this article',
+            'in this guide',
+            'in this post',
+            'in this blog',
+            'ultimate guide',
+            'best alternatives',
+            'alternatives to',
+            'alternative to',
+            "let's dive",
+            'let us dive',
+            'everything you need to know',
+            'keep reading',
+            'read on to',
+            'buying guide',
+            'this blog post'
+        );
+        foreach ($phrases as $phrase) {
+            if (strpos($text, $phrase) !== false) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static function is_store_front($post_id, $url) {
+        $post_id = (int) $post_id;
+        if ($post_id > 0 && function_exists('wc_get_page_id')) {
+            $shop_id = (int) wc_get_page_id('shop');
+            if ($shop_id > 0 && $shop_id === $post_id) {
+                return true;
+            }
+        }
+        $front_id = (int) get_option('page_on_front');
+        if ($front_id > 0 && $post_id > 0 && $front_id === $post_id && post_type_exists('product')) {
+            return true;
+        }
+        $path = '';
+        if ($url !== '') {
+            $parsed = wp_parse_url($url, PHP_URL_PATH);
+            $path = is_string($parsed) ? trim($parsed, '/') : '';
+        }
+        if ($url !== '' && $path === '' && post_type_exists('product')) {
+            return true;
+        }
+        return false;
+    }
+
+    private static function is_product_archive_url($url) {
+        $url = (string) $url;
+        if ($url === '' || !function_exists('get_term_by')) {
+            return false;
+        }
+        $path = wp_parse_url($url, PHP_URL_PATH);
+        $path = is_string($path) ? trim($path, '/') : '';
+        if ($path === '') {
+            return false;
+        }
+        foreach (array('product-category', 'product-tag', 'product_cat', 'product_tag') as $base) {
+            if ($path === $base || strpos($path, $base . '/') !== false) {
+                return true;
+            }
+        }
+        $parts = explode('/', $path);
+        $slug = (string) end($parts);
+        if ($slug === '') {
+            return false;
+        }
+        foreach (array('product_cat', 'product_tag') as $taxonomy) {
+            if (!taxonomy_exists($taxonomy)) {
+                continue;
+            }
+            $term = get_term_by('slug', $slug, $taxonomy);
+            if ($term && !is_wp_error($term)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static function remote_status($url) {
         if (!$url) {
             return 0;

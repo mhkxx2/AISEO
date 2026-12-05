@@ -113,19 +113,31 @@ class AISEO_LLM_Client {
         $issue_type = isset($issue['issue_type']) ? strtoupper((string) $issue['issue_type']) : '';
         $query = isset($evidence['query']) ? (string) $evidence['query'] : '';
         $position = isset($evidence['avg_position']) ? (string) $evidence['avg_position'] : '';
+        $surface = $this->surface_from_extra($extra_context);
+        $commerce = class_exists('AISEO_Utils') && AISEO_Utils::is_commerce_surface($surface);
 
         $prompt = "Context: The page " . $url . " is ranking on position " . $position . " for the query '" . $query . "'. Goal: Move this page to Page 1.\n";
+        $prompt .= "Page kind: " . $surface . ".\n";
         $prompt .= "Task:\n";
         $prompt .= "- Provide a new SEO-optimized Page Title.\n";
-        $prompt .= "- Write a short Paragraph (50-80 words) that naturally includes the keyword '" . $query . "'.\n";
-        $prompt .= "- Suggest where to insert this paragraph (e.g., 'After the first H2'). Include the placement suggestion in the explanation.\n";
-        if ($issue_type === 'OPPORTUNITY_LOW_CTR') {
-            $prompt .= "- Because CTR is low, prioritize click-worthy Title/Meta updates. If you choose META_UPDATE, include the paragraph and placement in explanation and leave content_addition empty.\n";
-        } elseif ($issue_type === 'OPPORTUNITY_CONTENT_GAP') {
-            $prompt .= "- This is a content gap. Prefer CONTENT_EXPANSION and cover the topic directly.\n";
-        } elseif ($issue_type === 'OPPORTUNITY_STRIKING_DISTANCE') {
-            $prompt .= "- This is a quick win. Add the query to the start of the title and place it in the first H2 or first 100 words.\n";
+        if ($commerce) {
+            $prompt .= "- This is a WooCommerce " . $surface . " page. Do not write a blog paragraph, an article intro, or an H2 section.\n";
+            $prompt .= "- Prefer META_UPDATE. Use CONTENT_EXPANSION only when the query is missing from the page. content_addition must be a short product or collection description.\n";
+            if ($issue_type === 'OPPORTUNITY_LOW_CTR' || $issue_type === 'STRIKING_DISTANCE_OPTIMIZATION') {
+                $prompt .= "- Low clicks or a near-page-1 ranking: rewrite the title and meta as a shopping offer. Leave content_addition empty unless the query is absent from the page.\n";
+            }
+        } else {
+            $prompt .= "- Write a short Paragraph (50-80 words) that naturally includes the keyword '" . $query . "'.\n";
+            $prompt .= "- Suggest where to insert this paragraph (e.g., 'After the first H2'). Include the placement suggestion in the explanation.\n";
+            if ($issue_type === 'OPPORTUNITY_LOW_CTR') {
+                $prompt .= "- Because CTR is low, prioritize click-worthy Title/Meta updates. If you choose META_UPDATE, include the paragraph and placement in explanation and leave content_addition empty.\n";
+            } elseif ($issue_type === 'OPPORTUNITY_CONTENT_GAP') {
+                $prompt .= "- This is a content gap. Prefer CONTENT_EXPANSION and cover the topic directly.\n";
+            } elseif ($issue_type === 'OPPORTUNITY_STRIKING_DISTANCE' || $issue_type === 'STRIKING_DISTANCE_OPTIMIZATION') {
+                $prompt .= "- This is a quick win. Add the query to the start of the title and place it in the first H2 or first 100 words.\n";
+            }
         }
+        $prompt .= $this->writing_rules($surface);
 
         $prompt .= "Return ONLY valid JSON in this exact structure (no extra text):\n";
         $prompt .= "{\n";
@@ -174,26 +186,45 @@ class AISEO_LLM_Client {
         $title_issue = in_array($issue_type, array('STRIKING_DISTANCE_TITLE_FIX', 'SD_MISSING_IN_TITLE'), true);
         $intro_issue = in_array($issue_type, array('STRIKING_DISTANCE_INTRO_FIX', 'SD_MISSING_IN_INTRO'), true);
         $depth_issue = in_array($issue_type, array('STRIKING_DISTANCE_DEPTH_BOOST', 'SD_CONTENT_DEPTH'), true);
+        $surface = $this->surface_from_extra($extra_context);
+        if ($surface === 'article' && $post_type === 'product') {
+            $surface = 'product';
+        }
+        $commerce = class_exists('AISEO_Utils') && AISEO_Utils::is_commerce_surface($surface);
 
         if ($title_issue) {
-            $prompt = "Context: My page is ranking #" . $position . " for '" . $keyword . "'.\n";
+            $prompt = "Context: This " . $surface . " page is ranking #" . $position . " for '" . $keyword . "'.\n";
             if ($current_title !== '') {
                 $prompt .= "Current Title: '" . $current_title . "'.\n";
             }
             $prompt .= "Task: Rewrite the SEO Title to include '" . $keyword . "' near the start.\n";
-            $prompt .= "Constraints: Keep it under 60 characters. Make it high-CTR.\n";
+            $prompt .= "Constraints: Keep it under 60 characters.\n";
+            $prompt .= $this->writing_rules($surface);
             $prompt .= "Output JSON only: { \"suggested_title\": \"...\" }\n";
             return $prompt;
         }
 
         if ($intro_issue) {
-            if ($post_type === 'product') {
-                $prompt = "Context: My product page is ranking #" . $position . " for '" . $keyword . "'.\n";
+            if ($surface === 'product' || $post_type === 'product') {
+                $prompt = "Context: This product page is ranking #" . $position . " for '" . $keyword . "'.\n";
                 if ($short_desc !== '') {
                     $prompt .= "Current Short Description: \"" . $short_desc . "\"\n";
                 }
                 $prompt .= "Task: Rewrite the short description to naturally include '" . $keyword . "' in the first sentence.\n";
-                $prompt .= "Focus on sales conversion. Preserve existing HTML tags such as <ul>, <li>, <strong> if present.\n";
+                $prompt .= "Write product facts a shopper can quote: what it is, one offer, and delivery or warranty. Preserve existing HTML tags such as <ul>, <li>, <strong> if present.\n";
+                $prompt .= $this->writing_rules('product');
+                $prompt .= "Output JSON only: { \"suggested_intro\": \"...\" }\n";
+                return $prompt;
+            }
+
+            if ($commerce) {
+                $prompt = "Context: This shop or category page is ranking #" . $position . " for '" . $keyword . "'.\n";
+                if ($intro_text !== '') {
+                    $prompt .= "Current collection description: \"" . $intro_text . "\"\n";
+                }
+                $prompt .= "Task: Rewrite the first paragraph of the collection description so '" . $keyword . "' is in the first sentence.\n";
+                $prompt .= "Name the products on the page, who they are for, and delivery or warranty. Do not write an article introduction.\n";
+                $prompt .= $this->writing_rules($surface);
                 $prompt .= "Output JSON only: { \"suggested_intro\": \"...\" }\n";
                 return $prompt;
             }
@@ -203,14 +234,22 @@ class AISEO_LLM_Client {
                 $prompt .= "Current Intro: \"" . $intro_text . "\"\n";
             }
             $prompt .= "Task: Rewrite the intro paragraph to naturally include '" . $keyword . "' in the first sentence.\n";
-            $prompt .= "Keep the tone professional.\n";
+            $prompt .= "Keep the tone professional. Answer the query in the first sentence so a search snippet or AI answer can quote it.\n";
             $prompt .= "Output JSON only: { \"suggested_intro\": \"...\" }\n";
             return $prompt;
         }
 
         if ($depth_issue) {
+            if ($commerce) {
+                $prompt = "Context: This " . $surface . " page ranks #" . $position . " for '" . $keyword . "' and does not answer that query yet.\n";
+                $prompt .= "Task: Write one shopper question and a direct answer (about 60 words) about '" . $keyword . "'.\n";
+                $prompt .= "The question must be about the product, price, size, delivery, warranty, or compatibility. The answer must be a product or collection fact, not a blog explanation.\n";
+                $prompt .= $this->writing_rules($surface);
+                $prompt .= "Output JSON only: { \"faq_question\": \"...\", \"faq_answer\": \"...\" }\n";
+                return $prompt;
+            }
             $prompt = "Context: Ranking #" . $position . " for '" . $keyword . "' but content is thin.\n";
-            $prompt .= "Task: Write a new FAQ Question & Answer pair (approx 80 words) focusing exactly on '" . $keyword . "'.\n";
+            $prompt .= "Task: Write a new FAQ Question & Answer pair (approx 80 words) focusing exactly on '" . $keyword . "'. Put the answer in the first sentence.\n";
             $prompt .= "Output JSON only: { \"faq_question\": \"...\", \"faq_answer\": \"...\" }\n";
             return $prompt;
         }
@@ -234,10 +273,15 @@ class AISEO_LLM_Client {
             $focus_keyword = (string) $issue['yoast_focus_keyword'];
         }
         $post_type = isset($extra_context['post_type']) ? (string) $extra_context['post_type'] : '';
+        $surface = $this->surface_from_extra($extra_context);
+        $commerce = class_exists('AISEO_Utils') && AISEO_Utils::is_commerce_surface($surface);
 
-        $prompt = "System: You are a World-Class Copywriter specialized in High-CTR Headlines.\n";
+        $prompt = $commerce
+            ? "System: You write product and category search snippets for a WooCommerce store.\n"
+            : "System: You are a World-Class Copywriter specialized in High-CTR Headlines.\n";
         $prompt .= "Context:\n";
         $prompt .= "Keyword: " . $keyword . "\n";
+        $prompt .= "Page kind: " . $surface . ".\n";
         if ($focus_keyword !== '') {
             $prompt .= "Focus Keyphrase (must include): " . $focus_keyword . "\n";
         }
@@ -251,26 +295,73 @@ class AISEO_LLM_Client {
             $prompt .= "Current Meta: " . $current_meta . "\n";
         }
         $prompt .= "Task:\n";
-        $prompt .= "- Write a New SEO Title (Max 60 chars). Use power words or brackets () to increase attention.\n";
-        $prompt .= "- Write a New Meta Description (Max 155 chars). It must act as a hook and include a Call to Action (CTA).\n";
+        if ($commerce) {
+            $prompt .= "- Write a New SEO Title (Max 60 chars) that names the product or range and one offer.\n";
+            $prompt .= "- Write a New Meta Description (Max 155 chars) that says what is sold and how to buy it.\n";
+            $prompt .= "- Do not use curiosity hooks, power-word slogans, or brackets that make the result look like a blog post.\n";
+        } else {
+            $prompt .= "- Write a New SEO Title (Max 60 chars). Use power words or brackets () to increase attention.\n";
+            $prompt .= "- Write a New Meta Description (Max 155 chars). It must act as a hook and include a Call to Action (CTA).\n";
+        }
         if ($focus_keyword !== '') {
             $prompt .= "- The focus keyphrase must appear in BOTH title and meta description.\n";
         }
-        if ($post_type === 'product') {
-            $prompt .= "- This is a product page. Keep strong purchase intent. Do NOT remove offers/CTAs already present in the current title/meta (e.g., Buy, Price, Free Delivery, Warranty, UAE, Sale).\n";
-            $prompt .= "- Avoid generic slogans that reduce shopping intent. Keep the product model/brand intact.\n";
+        $prompt .= $this->writing_rules($surface);
+        if ($surface === 'product' || $post_type === 'product') {
+            $prompt .= "- Keep offers already present in the current title or meta, such as Buy, Price, Free Delivery, Warranty, UAE, or Sale.\n";
+            $prompt .= "- Keep the product model and brand intact.\n";
         }
-        $prompt .= "Goal: Make the user feel compelled to click.\n";
+        $prompt .= "Goal: The result should match the page. A shop result sells. An article result informs.\n";
         $prompt .= "Output JSON only: { \"suggested_title\": \"...\", \"suggested_meta\": \"...\" }\n";
         return $prompt;
+    }
+
+    private function surface_from_extra($extra) {
+        $extra = is_array($extra) ? $extra : array();
+        if (!empty($extra['page_surface'])) {
+            return (string) $extra['page_surface'];
+        }
+        $post_type = isset($extra['post_type']) ? (string) $extra['post_type'] : '';
+        if ($post_type === 'product') {
+            return 'product';
+        }
+        if ($post_type === 'post') {
+            return 'article';
+        }
+        return $post_type === 'page' ? 'page' : 'article';
+    }
+
+    private function writing_rules($surface) {
+        if ($surface === 'product') {
+            return "Writing rules for this WooCommerce product:\n"
+                . "- Search intent is commercial. Write a product listing, not a blog post, guide, or roundup.\n"
+                . "- The first sentence must be a quotable product fact: what it is, one offer, and where it ships.\n"
+                . "- Never use: in this article, in this guide, in this post, ultimate guide, best alternatives, alternatives to, let's dive, everything you need to know, keep reading, buying guide.\n"
+                . "- Never name a competing store or tell the shopper to leave this site.\n"
+                . "- If the query is about alternatives or competitors, keep this product as the thing to buy.\n";
+        }
+        if ($surface === 'store' || $surface === 'collection') {
+            return "Writing rules for this WooCommerce shop or category page:\n"
+                . "- Search intent is a collection. Write what the shop sells, not a blog post, guide, or roundup.\n"
+                . "- The first sentence must be a quotable store fact: the product range, one offer, and where it ships.\n"
+                . "- Never use: in this article, in this guide, in this post, ultimate guide, best alternatives, alternatives to, let's dive, everything you need to know, keep reading, buying guide, introduction, conclusion.\n"
+                . "- Never name a competing store or tell the shopper to leave this site.\n"
+                . "- If the query is about alternatives or competitors, rewrite the snippet so this shop remains the place to buy.\n";
+        }
+        return "Writing rules for this article or information page:\n"
+            . "- A short section with a heading and a direct answer is appropriate.\n"
+            . "- Answer the query in the first sentence so a search snippet or AI answer can quote it.\n";
     }
 
     private function build_gap_fill_prompt($keyword, $post_context) {
         $post_context = is_array($post_context) ? $post_context : array();
         $title = isset($post_context['post_title']) ? (string) $post_context['post_title'] : '';
         $excerpt = isset($post_context['post_excerpt']) ? (string) $post_context['post_excerpt'] : '';
+        $surface = $this->surface_from_extra($post_context);
+        $commerce = class_exists('AISEO_Utils') && AISEO_Utils::is_commerce_surface($surface);
 
-        $prompt = "You are an SEO Content Expert. Task: The user's page is ranking for the keyword \"" . $keyword . "\", but this keyword is missing from the page content. Goal: Write a high-quality, natural section to fill this gap.\n";
+        $prompt = "You are an SEO Content Expert. Task: The page is ranking for the keyword \"" . $keyword . "\", but this keyword is missing from the page. Write copy that matches the page kind.\n";
+        $prompt .= "Page kind: " . $surface . ".\n";
         if ($title !== '') {
             $prompt .= "Context: The page title is \"" . $title . "\".\n";
         }
@@ -278,9 +369,16 @@ class AISEO_LLM_Client {
             $prompt .= "Excerpt: " . $excerpt . "\n";
         }
         $prompt .= "Instructions:\n";
-        $prompt .= "- Write a catchy H2 Heading containing the keyword.\n";
-        $prompt .= "- Write a 60-80 word paragraph that explains this topic and includes the keyword naturally.\n";
-        $prompt .= "- Provide a suggestion on where to insert this (e.g., \"After the Introduction\" or \"Before the Conclusion\").\n";
+        if ($commerce) {
+            $prompt .= "- heading is a short product or collection label, not an article H2.\n";
+            $prompt .= "- content is 40-70 words naming the product or range, one offer, and delivery or warranty. Include the keyword once.\n";
+            $prompt .= "- insertion_point is \"Product short description\" for a product, or \"Category description\" for a shop or category.\n";
+        } else {
+            $prompt .= "- Write a catchy H2 Heading containing the keyword.\n";
+            $prompt .= "- Write a 60-80 word paragraph that answers the query in the first sentence and includes the keyword naturally.\n";
+            $prompt .= "- Provide a suggestion on where to insert this (e.g., \"After the Introduction\" or \"Before the Conclusion\").\n";
+        }
+        $prompt .= $this->writing_rules($surface);
         $prompt .= "Output JSON only:\n";
         $prompt .= "{ \"heading\": \"...\", \"content\": \"...\", \"insertion_point\": \"...\" }\n";
 

@@ -486,11 +486,19 @@ class AISEO_MCP {
         }
         $context = array(
             'post_title' => $post_id > 0 ? (string) get_the_title($post_id) : '',
-            'post_excerpt' => ''
+            'post_excerpt' => '',
+            'post_type' => $post_id > 0 ? (string) get_post_type($post_id) : '',
+            'page_surface' => AISEO_Utils::page_surface($post_id, isset($issue['url']) ? (string) $issue['url'] : '')
         );
         if ($post_id > 0) {
             $content = (string) get_post_field('post_content', $post_id);
-            $context['post_excerpt'] = $content !== '' ? wp_trim_words(wp_strip_all_tags($content), 60, '...') : '';
+            if ($context['post_type'] === 'product') {
+                $excerpt = (string) get_post_field('post_excerpt', $post_id);
+                $context['post_excerpt'] = $excerpt !== '' ? wp_trim_words(wp_strip_all_tags($excerpt), 60, '...') : '';
+            }
+            if ($context['post_excerpt'] === '') {
+                $context['post_excerpt'] = $content !== '' ? wp_trim_words(wp_strip_all_tags($content), 60, '...') : '';
+            }
         }
         $client = $this->plugin->llm ? $this->plugin->llm : new AISEO_LLM_Client();
         $result = $client->generate_gap_fill_content($keyword, $context);
@@ -531,11 +539,32 @@ class AISEO_MCP {
         if ($heading === '' || $content === '') {
             return array('ok' => false, 'error' => 'Generated section is missing a heading or paragraph');
         }
+        $surface = AISEO_Utils::page_surface($post_id);
+        if (AISEO_Utils::is_commerce_surface($surface) && AISEO_Utils::is_blog_copy($heading . ' ' . $content)) {
+            return array('ok' => false, 'error' => 'Refused blog-style section on a WooCommerce page. Generate product or collection copy instead.');
+        }
+        if ($surface === 'product') {
+            $excerpt = trim(wp_strip_all_tags((string) get_post_field('post_excerpt', $post_id)));
+            if ($excerpt === '') {
+                $updated = wp_update_post(array(
+                    'ID' => (int) $post_id,
+                    'post_excerpt' => $content
+                ), true);
+                if (is_wp_error($updated)) {
+                    return array('ok' => false, 'error' => $updated->get_error_message());
+                }
+                return array('ok' => true);
+            }
+        }
         $current = (string) get_post_field('post_content', $post_id);
         if ($current !== '' && (stripos($current, $heading) !== false)) {
             return array('ok' => false, 'error' => 'This heading is already in the post');
         }
-        $block = '<h2>' . esc_html($heading) . '</h2>' . "\n\n" . '<p>' . esc_html($content) . '</p>';
+        if (AISEO_Utils::is_commerce_surface($surface)) {
+            $block = '<p>' . esc_html($content) . '</p>';
+        } else {
+            $block = '<h2>' . esc_html($heading) . '</h2>' . "\n\n" . '<p>' . esc_html($content) . '</p>';
+        }
         $updated = wp_update_post(array(
             'ID' => (int) $post_id,
             'post_content' => rtrim($current) . "\n\n" . $block

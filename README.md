@@ -168,7 +168,7 @@ Search Analytics windows end three days before today, because the newest Search 
 - A connected Search Console property for GSC reports.
 - One provider key for AI analysis and content. OpenAI, Gemini, Claude, DeepSeek, or Grok.
 
-Yoast SEO is optional. WooCommerce is optional and improves product schema.
+Yoast SEO is optional. WooCommerce is optional and improves product schema. On a WooCommerce site, products, the shop, the homepage, categories, and other store pages get product or collection copy. Blog posts still get article sections. A site without WooCommerce keeps article and page writing. Apply refuses blog-style copy, including “best alternatives” roundups, on WooCommerce pages.
 
 ## Data
 
