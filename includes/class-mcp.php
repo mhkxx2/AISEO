@@ -239,6 +239,7 @@ class AISEO_MCP {
             'ai_configured' => $this->provider_configured($settings, $provider),
             'opencode_plan' => isset($settings['opencode_plan']) ? (string) $settings['opencode_plan'] : '',
             'opencode_model' => isset($settings['opencode_model']) ? (string) $settings['opencode_model'] : '',
+            'grok_model' => isset($settings['grok_model']) ? (string) $settings['grok_model'] : '',
             'ai_auto_apply' => !empty($settings['ai_auto_apply']) && (string) $settings['ai_auto_apply'] === '1',
             'issue_counts' => $counts
         );
@@ -251,6 +252,9 @@ class AISEO_MCP {
         if ($provider === 'opencode') {
             return trim((string) (isset($settings['opencode_api_key']) ? $settings['opencode_api_key'] : '')) !== ''
                 && trim((string) (isset($settings['opencode_model']) ? $settings['opencode_model'] : '')) !== '';
+        }
+        if ($provider === 'grok') {
+            return trim((string) (isset($settings['grok_api_key']) ? $settings['grok_api_key'] : '')) !== '';
         }
         return trim((string) (isset($settings['openai_api_key']) ? $settings['openai_api_key'] : '')) !== '';
     }

@@ -33,7 +33,7 @@ class AISEO_LLM_Client {
         if ($provider === '') {
             return array(
                 'ok' => false,
-                'error' => __('Missing AI API key. Add an OpenAI, Gemini, or OpenCode API key in AI SEO AutoFix settings.', 'ai-seo-autofix'),
+                'error' => __('Missing AI API key. Add an OpenAI, Gemini, OpenCode, or Grok API key in AI SEO AutoFix settings.', 'ai-seo-autofix'),
                 'provider' => $preferred_provider
             );
         }
@@ -48,6 +48,9 @@ class AISEO_LLM_Client {
         }
         if ($provider === 'opencode') {
             return $this->call_opencode($prompt, $call_options);
+        }
+        if ($provider === 'grok') {
+            return $this->call_grok($prompt, $call_options);
         }
         return $this->call_openai($prompt, $call_options);
     }
@@ -376,6 +379,132 @@ class AISEO_LLM_Client {
         }
 
         return array('ok' => true, 'provider' => 'opencode', 'model' => $model, 'text' => $text, 'raw' => $result['data']);
+    }
+
+    public function list_grok_models($api_key) {
+        $api_key = trim((string) $api_key);
+        if ($api_key === '') {
+            return array('ok' => false, 'error' => __('Missing Grok API key', 'ai-seo-autofix'), 'models' => array());
+        }
+        if (!AISEO_Utils::external_requests_allowed()) {
+            return array('ok' => false, 'error' => __('External API requests are disabled in settings.', 'ai-seo-autofix'), 'models' => array());
+        }
+
+        $response = wp_remote_get('https://api.x.ai/v1/models', array(
+            'timeout' => 20,
+            'headers' => array(
+                'Authorization' => 'Bearer ' . $api_key,
+                'Accept' => 'application/json',
+                'User-Agent' => 'AISEO-AutoFix/' . (defined('AISEO_AUTOFIX_VERSION') ? AISEO_AUTOFIX_VERSION : '0.1')
+            )
+        ));
+        if (is_wp_error($response)) {
+            return array('ok' => false, 'error' => $response->get_error_message(), 'models' => array());
+        }
+
+        $code = (int) wp_remote_retrieve_response_code($response);
+        $data = json_decode((string) wp_remote_retrieve_body($response), true);
+        if ($code < 200 || $code >= 300 || !is_array($data)) {
+            $message = is_array($data) && !empty($data['error']['message']) ? (string) $data['error']['message'] : sprintf(__('HTTP %d from Grok', 'ai-seo-autofix'), $code);
+            return array('ok' => false, 'error' => $message, 'models' => array());
+        }
+
+        $rows = array();
+        if (isset($data['data']) && is_array($data['data'])) {
+            $rows = $data['data'];
+        } elseif (isset($data['models']) && is_array($data['models'])) {
+            $rows = $data['models'];
+        }
+
+        $models = array();
+        foreach ($rows as $row) {
+            $id = '';
+            if (is_array($row) && isset($row['id'])) {
+                $id = trim((string) $row['id']);
+            } elseif (is_string($row)) {
+                $id = trim($row);
+            }
+            if ($id === '' || !$this->is_grok_text_model($id)) {
+                continue;
+            }
+            $models[$id] = $id;
+        }
+        $models = array_values($models);
+        usort($models, array($this, 'compare_grok_models'));
+        if (empty($models)) {
+            $models[] = 'grok-4.7';
+        }
+        return array('ok' => true, 'models' => $models);
+    }
+
+    public function preferred_grok_model($models) {
+        $models = is_array($models) ? $models : array();
+        foreach (array('grok-4.7', 'grok-4', 'grok-3') as $preferred) {
+            if (in_array($preferred, $models, true)) {
+                return $preferred;
+            }
+        }
+        foreach ($models as $id) {
+            if (strpos((string) $id, 'grok') === 0) {
+                return (string) $id;
+            }
+        }
+        return !empty($models[0]) ? (string) $models[0] : 'grok-4.7';
+    }
+
+    private function call_grok($prompt, $options) {
+        $api_key = trim((string) $this->get_setting('grok_api_key', ''));
+        if ($api_key === '') {
+            return array('ok' => false, 'error' => __('Missing Grok API key', 'ai-seo-autofix'), 'provider' => 'grok');
+        }
+
+        $model = trim((string) $this->get_setting('grok_model', ''));
+        if (isset($options['model']) && trim((string) $options['model']) !== '') {
+            $model = trim((string) $options['model']);
+        }
+        if ($model === '') {
+            $listed = $this->list_grok_models($api_key);
+            $model = $this->preferred_grok_model(isset($listed['models']) ? $listed['models'] : array());
+        }
+
+        $temperature = $this->get_numeric_option($options, 'temperature', 0.2, 0, 1, 0.2);
+        $max_output_tokens = (int) $this->get_numeric_option($options, 'max_output_tokens', 256, 1, 100000, 256);
+        $timeout = (int) $this->get_numeric_option($options, 'timeout', 45, 5, 120, 45);
+
+        $result = $this->post_json('https://api.x.ai/v1/responses', array(
+            'model' => $model,
+            'input' => $prompt,
+            'temperature' => $temperature,
+            'max_output_tokens' => $max_output_tokens
+        ), array(
+            'Authorization' => 'Bearer ' . $api_key
+        ), $timeout);
+
+        if (!$result['ok']) {
+            $message = $this->extract_error_message($result);
+            return array('ok' => false, 'error' => $message, 'provider' => 'grok', 'model' => $model, 'http_code' => $result['code']);
+        }
+
+        $text = $this->extract_openai_text($result['data']);
+        if ($text === '') {
+            return array('ok' => false, 'error' => __('Grok response did not contain text output', 'ai-seo-autofix'), 'provider' => 'grok', 'model' => $model, 'http_code' => $result['code'], 'raw' => $result['data']);
+        }
+
+        return array('ok' => true, 'provider' => 'grok', 'model' => $model, 'text' => $text, 'raw' => $result['data']);
+    }
+
+    private function is_grok_text_model($id) {
+        return !preg_match('/imagine|image|video|tts|embed|whisper|flux|realtime|voice/i', (string) $id);
+    }
+
+    private function compare_grok_models($left, $right) {
+        $rank = array('grok-4.7' => 0, 'grok-4' => 1, 'grok-3' => 2);
+        $left_rank = isset($rank[$left]) ? $rank[$left] : (strpos((string) $left, 'grok') === 0 ? 10 : 20);
+        $right_rank = isset($rank[$right]) ? $rank[$right] : (strpos((string) $right, 'grok') === 0 ? 10 : 20);
+        if ($left_rank === $right_rank) {
+            return strcmp((string) $left, (string) $right);
+        }
+        return $left_rank < $right_rank ? -1 : 1;
     }
 
     private function call_gemini($prompt, $options) {
@@ -712,7 +841,7 @@ class AISEO_LLM_Client {
 
     private function normalize_provider($provider) {
         $provider = strtolower(trim((string) $provider));
-        if (!in_array($provider, array('openai', 'gemini', 'opencode'), true)) {
+        if (!in_array($provider, array('openai', 'gemini', 'opencode', 'grok'), true)) {
             $provider = 'openai';
         }
         return $provider;
@@ -723,7 +852,7 @@ class AISEO_LLM_Client {
         if ($this->provider_has_api_key($provider)) {
             return $provider;
         }
-        if ($provider === 'opencode') {
+        if ($provider === 'opencode' || $provider === 'grok') {
             return '';
         }
 
@@ -742,6 +871,9 @@ class AISEO_LLM_Client {
         }
         if ($provider === 'opencode') {
             return trim((string) $this->get_setting('opencode_api_key', '')) !== '';
+        }
+        if ($provider === 'grok') {
+            return trim((string) $this->get_setting('grok_api_key', '')) !== '';
         }
         return trim((string) $this->get_setting('openai_api_key', '')) !== '';
     }
