@@ -90,6 +90,8 @@ The plugin registers a dedicated admin menu with these sections:
 
 It also adds a WordPress dashboard widget for quick SEO health visibility.
 
+Settings includes an MCP connector. Generate a token there, then point your AI client at `https://your-site/wp-json/aiseo/v1/mcp` with `Authorization: Bearer YOUR_TOKEN`. The connector can list issues, run scans, generate content, and apply or roll back fixes. The token has the same reach as a plugin administrator, so keep it private.
+
 ## Scheduled Workflows
 
 The scheduler registers two recurring jobs, both targeted for 3:00 AM WordPress site time.
@@ -257,6 +259,7 @@ ai-seo-autofix/
 |   |-- class-gsc-client.php
 |   |-- class-issue-engine.php
 |   |-- class-llm-client.php
+|   |-- class-mcp.php
 |   |-- class-plugin.php
 |   |-- class-robots-checker.php
 |   |-- class-scheduler.php

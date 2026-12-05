@@ -38,6 +38,7 @@ class AISEO_Admin_UI {
         add_action('admin_post_aiseo_gsc_fetch_properties', array($this, 'handle_gsc_fetch_properties'));
         add_action('admin_post_aiseo_run_robots_scan', array($this, 'handle_run_robots_scan'));
         add_action('admin_post_aiseo_ping_sitemap', array($this, 'handle_ping_sitemap'));
+        add_action('admin_post_aiseo_mcp_token', array($this, 'handle_mcp_token'));
         add_action('wp_ajax_aiseo_bulk_fix_safe_issues', array($this, 'handle_bulk_fix_safe_issues'));
         add_action('wp_ajax_aiseo_generate_gap_content', array($this, 'handle_generate_gap_content'));
         add_action('wp_ajax_aiseo_insert_gap_content', array($this, 'handle_insert_gap_content'));
@@ -1629,6 +1630,28 @@ class AISEO_Admin_UI {
 
         echo '</div>';
 
+        $mcp_endpoint = rest_url('aiseo/v1/mcp');
+        $mcp_token = (string) get_option('aiseo_mcp_token', '');
+        echo '<div class="aiseo-card aiseo-form-card">';
+        echo '<h2>' . esc_html__('MCP connector', 'ai-seo-autofix') . '</h2>';
+        echo '<p>' . esc_html__('Connect this website to your own AI. The connector can list issues, run scans, generate content, and apply fixes with the same reach as a plugin administrator.', 'ai-seo-autofix') . '</p>';
+        echo '<table class="form-table aiseo-form-table">';
+        echo '<tr><th scope="row">' . esc_html__('Connector URL', 'ai-seo-autofix') . '</th><td><input type="text" class="large-text code" readonly value="' . esc_attr($mcp_endpoint) . '"></td></tr>';
+        echo '<tr><th scope="row">' . esc_html__('Connector token', 'ai-seo-autofix') . '</th><td>';
+        if ($mcp_token === '') {
+            echo '<p>' . esc_html__('No token yet. Generate one, then paste it into your AI client as a Bearer token.', 'ai-seo-autofix') . '</p>';
+        } else {
+            echo '<input type="text" class="large-text code" readonly value="' . esc_attr($mcp_token) . '" autocomplete="off">';
+            echo '<p class="description">' . esc_html__('Treat this token like a password. Anyone who has it can change this site through the plugin.', 'ai-seo-autofix') . '</p>';
+        }
+        $mcp_token_url = wp_nonce_url(admin_url('admin-post.php?action=aiseo_mcp_token'), 'aiseo_mcp_token');
+        $mcp_token_label = $mcp_token === '' ? __('Generate token', 'ai-seo-autofix') : __('Regenerate token', 'ai-seo-autofix');
+        echo '<p><a class="button" href="' . esc_url($mcp_token_url) . '">' . esc_html($mcp_token_label) . '</a></p>';
+        echo '</td></tr>';
+        echo '</table>';
+        echo '<p class="description">' . esc_html__('In Cursor or Claude, add an MCP server with this URL and header Authorization: Bearer YOUR_TOKEN. Ask it to list issues, generate a title, or apply a fix. The token does not reveal your OpenAI, Gemini, OpenCode, or Search Console secrets.', 'ai-seo-autofix') . '</p>';
+        echo '</div>';
+
         echo '<div class="aiseo-card aiseo-form-card">';
         echo '<h2>' . esc_html__('Data & Privacy', 'ai-seo-autofix') . '</h2>';
         echo '<table class="form-table aiseo-form-table">';
@@ -2493,6 +2516,17 @@ class AISEO_Admin_UI {
             'skipped' => $skipped,
             'errors' => $errors
         ));
+    }
+
+    public function handle_mcp_token() {
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html__('Unauthorized', 'ai-seo-autofix'));
+        }
+        check_admin_referer('aiseo_mcp_token');
+        $token = wp_generate_password(48, false, false);
+        update_option('aiseo_mcp_token', $token, false);
+        wp_safe_redirect(admin_url('admin.php?page=aiseo-settings&mcp_token=1'));
+        exit;
     }
 
     public function handle_ping_sitemap() {

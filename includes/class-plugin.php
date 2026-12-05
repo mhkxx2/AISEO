@@ -34,6 +34,8 @@ class AISEO_Plugin {
         $this->issue_engine = new AISEO_Issue_Engine($this->gsc, $this->db, $this->llm, $this->fix_engine);
         $this->yoast = new AISEO_Yoast_Integration($this->fix_engine);
         $this->scheduler = new AISEO_Scheduler($this->issue_engine);
+        $mcp = new AISEO_MCP($this);
+        $mcp->register();
         if (is_admin()) {
             $this->admin = new AISEO_Admin_UI($this->issue_engine, $this->fix_engine, $this->db, $this->llm);
         }
