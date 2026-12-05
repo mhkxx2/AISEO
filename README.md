@@ -285,5 +285,5 @@ Areas that deserve ongoing attention as the plugin grows:
 ## Author
 
 - **Author:** Mudassar Hussain
-- **Website:** https://waflowz.com
+- **Website:** https://mudassar.net/
 
