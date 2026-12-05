@@ -1721,9 +1721,6 @@ class AISEO_Issue_Engine {
     public function get_pagespeed_score_snapshot($url = '', $force = false) {
         $settings = $this->get_settings();
         $api_key = isset($settings['pagespeed_api_key']) ? trim((string) $settings['pagespeed_api_key']) : '';
-        if ($api_key === '') {
-            return array('ok' => false, 'error' => __('Missing PageSpeed API key', 'ai-seo-autofix'));
-        }
 
         $url = $url !== '' ? (string) $url : home_url('/');
         $cache_key = 'aiseo_pagespeed_score_' . md5($url);
@@ -1759,9 +1756,6 @@ class AISEO_Issue_Engine {
     public function run_cwv_detection() {
         $settings = $this->get_settings();
         $api_key = isset($settings['pagespeed_api_key']) ? trim((string) $settings['pagespeed_api_key']) : '';
-        if ($api_key === '') {
-            return array('ok' => false, 'error' => __('Missing PageSpeed API key', 'ai-seo-autofix'));
-        }
 
         $urls = array(home_url('/'));
         foreach ($this->get_recent_post_urls(3) as $url) {
@@ -4598,6 +4592,9 @@ class AISEO_Issue_Engine {
         if (!AISEO_Utils::external_requests_allowed()) {
             return array('ok' => false, 'error' => __('External API requests are disabled in settings.', 'ai-seo-autofix'));
         }
+        if ($api_key === '') {
+            return $this->fetch_pagespeed_via_broker($url);
+        }
         $endpoint = add_query_arg(array(
             'url' => $url,
             'strategy' => 'mobile',
@@ -4645,6 +4642,45 @@ class AISEO_Issue_Engine {
             'lcp_ms' => $lcp_ms,
             'cls' => $cls,
             'raw' => $data
+        );
+    }
+
+    private function fetch_pagespeed_via_broker($url) {
+        $base = apply_filters('aiseo_gsc_broker_url', 'https://auth.mudassar.net');
+        $base = is_string($base) ? rtrim(trim($base), '/') : '';
+        if ($base === '' || stripos($base, 'https://') !== 0) {
+            $base = 'https://auth.mudassar.net';
+        }
+        $response = wp_remote_post($base . '/psi', array(
+            'timeout' => 40,
+            'headers' => array(
+                'Content-Type' => 'application/json',
+                'Accept' => 'application/json'
+            ),
+            'body' => wp_json_encode(array('url' => $url))
+        ));
+        if (is_wp_error($response)) {
+            return array('ok' => false, 'error' => $response->get_error_message());
+        }
+        $code = (int) wp_remote_retrieve_response_code($response);
+        $data = json_decode(wp_remote_retrieve_body($response), true);
+        if (!is_array($data)) {
+            $data = array();
+        }
+        if ($code < 200 || $code >= 300 || empty($data['ok'])) {
+            $message = !empty($data['error']) ? (string) $data['error'] : sprintf(__('HTTP %d', 'ai-seo-autofix'), $code);
+            return array('ok' => false, 'error' => $message);
+        }
+        $raw = array(
+            'lighthouseResult' => isset($data['lighthouseResult']) && is_array($data['lighthouseResult']) ? $data['lighthouseResult'] : array(),
+            'loadingExperience' => isset($data['loadingExperience']) && is_array($data['loadingExperience']) ? $data['loadingExperience'] : array(),
+            'originLoadingExperience' => isset($data['originLoadingExperience']) && is_array($data['originLoadingExperience']) ? $data['originLoadingExperience'] : array()
+        );
+        return array(
+            'ok' => true,
+            'lcp_ms' => isset($data['lcp_ms']) ? (int) $data['lcp_ms'] : 0,
+            'cls' => isset($data['cls']) ? (float) $data['cls'] : 0.0,
+            'raw' => $raw
         );
     }
 

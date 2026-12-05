@@ -299,40 +299,13 @@ class AISEO_GSC_Client {
     }
 
     public function get_auth_url($state = '') {
-        $settings = $this->get_settings();
-        $client_id = isset($settings['gsc_client_id']) ? trim((string) $settings['gsc_client_id']) : '';
-        $client_secret = isset($settings['gsc_client_secret']) ? trim((string) $settings['gsc_client_secret']) : '';
-        $redirect_uri = isset($settings['gsc_redirect_uri']) ? trim((string) $settings['gsc_redirect_uri']) : '';
-        if ($redirect_uri === '') {
-            $redirect_uri = admin_url('admin-post.php?action=aiseo_gsc_oauth');
-        }
-
-        if ($client_id === '' || $client_secret === '') {
-            return $this->broker_auth_url($state);
-        }
-
-        $params = array(
-            'client_id' => $client_id,
-            'redirect_uri' => $redirect_uri,
-            'response_type' => 'code',
-            'access_type' => 'offline',
-            'prompt' => 'consent',
-            'scope' => 'https://www.googleapis.com/auth/webmasters https://www.googleapis.com/auth/webmasters.readonly'
-        );
-        if ($state !== '') {
-            $params['state'] = $state;
-        }
-
-        return array('ok' => true, 'url' => self::AUTH_URL . '?' . http_build_query($params));
+        return $this->broker_auth_url($state);
     }
 
     public function redeem_broker_code($broker_code) {
         $broker_code = trim((string) $broker_code);
         if (!preg_match('/^[0-9a-f-]{36}$/i', $broker_code)) {
             return array('ok' => false, 'error' => __('Invalid connection code.', 'ai-seo-autofix'));
-        }
-        if (!$this->external_requests_allowed()) {
-            return array('ok' => false, 'error' => __('External API requests are disabled in settings.', 'ai-seo-autofix'));
         }
 
         $resp = wp_remote_post($this->broker_base() . '/gsc/token', array(
@@ -639,9 +612,6 @@ class AISEO_GSC_Client {
     }
 
     private function refresh_with_broker($refresh_token, $previous) {
-        if (!$this->external_requests_allowed()) {
-            return array('ok' => false, 'error' => __('External API requests are disabled in settings.', 'ai-seo-autofix'));
-        }
         $resp = wp_remote_post($this->broker_base() . '/gsc/refresh', array(
             'timeout' => 30,
             'headers' => array(

@@ -1497,13 +1497,6 @@ class AISEO_Admin_UI {
 
         echo '<div class="aiseo-card aiseo-form-card">';
         echo '<h2>' . esc_html__('Google Search Console', 'ai-seo-autofix') . '</h2>';
-        $gsc_client_id = isset($settings['gsc_client_id']) ? $settings['gsc_client_id'] : '';
-        $gsc_client_secret = isset($settings['gsc_client_secret']) ? $settings['gsc_client_secret'] : '';
-        $gsc_redirect_uri = isset($settings['gsc_redirect_uri']) ? $settings['gsc_redirect_uri'] : '';
-        $default_redirect_uri = admin_url('admin-post.php?action=aiseo_gsc_oauth');
-        if ($gsc_redirect_uri === '') {
-            $gsc_redirect_uri = $default_redirect_uri;
-        }
         $gsc_auth = new AISEO_Auth();
         $gsc_tokens = $gsc_auth->get_tokens();
         $gsc_connected = !empty($gsc_tokens['access_token']);
@@ -1528,12 +1521,6 @@ class AISEO_Admin_UI {
         }
 
         echo '<table class="form-table aiseo-form-table">';
-        echo '<tr><th scope="row">' . esc_html__('Client ID', 'ai-seo-autofix') . '</th><td><input type="text" name="gsc_client_id" class="regular-text" value="' . esc_attr($gsc_client_id) . '">';
-        echo '<p class="description">' . esc_html__('Optional. Leave Client ID and Client Secret empty to connect with one click. Fill both only if this site should use your own Google Cloud app.', 'ai-seo-autofix') . '</p></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Client Secret', 'ai-seo-autofix') . '</th><td><input type="text" name="gsc_client_secret" class="regular-text" value="' . esc_attr($gsc_client_secret) . '"></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Redirect URI', 'ai-seo-autofix') . '</th><td><input type="text" name="gsc_redirect_uri" class="regular-text" value="' . esc_attr($gsc_redirect_uri) . '">';
-        echo '<p class="description">' . sprintf(esc_html__('Used only with your own Google Cloud app. Default: %s', 'ai-seo-autofix'), esc_html($default_redirect_uri)) . '</p>';
-        echo '</td></tr>';
         echo '<tr><th scope="row">' . esc_html__('Status', 'ai-seo-autofix') . '</th><td>';
         if ($gsc_connected) {
             echo '<strong>' . esc_html__('Connected', 'ai-seo-autofix') . '</strong>';
@@ -1587,7 +1574,6 @@ class AISEO_Admin_UI {
         $llm_provider = isset($settings['llm_provider']) ? $settings['llm_provider'] : 'openai';
         $openai_api_key = isset($settings['openai_api_key']) ? $settings['openai_api_key'] : '';
         $gemini_api_key = isset($settings['gemini_api_key']) ? $settings['gemini_api_key'] : '';
-        $pagespeed_api_key = isset($settings['pagespeed_api_key']) ? $settings['pagespeed_api_key'] : '';
         $ai_auto_apply = isset($settings['ai_auto_apply']) ? $settings['ai_auto_apply'] : (isset($settings['llm_root_power']) ? $settings['llm_root_power'] : '0');
         $allow_override_yoast_meta = isset($settings['allow_override_existing_yoast_meta']) ? $settings['allow_override_existing_yoast_meta'] : '0';
         if (isset($settings['allow_external_requests'])) {
@@ -1604,8 +1590,7 @@ class AISEO_Admin_UI {
         echo '</select></td></tr>';
         echo '<tr><th scope="row">' . esc_html__('OpenAI API Key', 'ai-seo-autofix') . '</th><td><input type="text" name="openai_api_key" class="regular-text" value="' . esc_attr($openai_api_key) . '"></td></tr>';
         echo '<tr><th scope="row">' . esc_html__('Gemini API Key', 'ai-seo-autofix') . '</th><td><input type="text" name="gemini_api_key" class="regular-text" value="' . esc_attr($gemini_api_key) . '"></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('PageSpeed API Key', 'ai-seo-autofix') . '</th><td><input type="text" name="pagespeed_api_key" class="regular-text" value="' . esc_attr($pagespeed_api_key) . '">';
-        echo '<p class="description">' . esc_html__('Core Web Vitals checks ke liye required.', 'ai-seo-autofix') . '</p></td></tr>';
+        echo '<tr><th scope="row">' . esc_html__('PageSpeed', 'ai-seo-autofix') . '</th><td>' . esc_html__('Core Web Vitals checks use the AISEO server. This site does not store a PageSpeed API key.', 'ai-seo-autofix') . '</td></tr>';
         echo '<tr><th scope="row">' . esc_html__('AI Auto-Apply', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="ai_auto_apply" value="1" ' . checked('1', $ai_auto_apply, false) . '> ' . esc_html__('Enable (default off: approval first)', 'ai-seo-autofix') . '</label></td></tr>';
         echo '<tr><th scope="row">' . esc_html__('Override Existing Yoast Meta', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="allow_override_existing_yoast_meta" value="1" ' . checked('1', $allow_override_yoast_meta, false) . '> ' . esc_html__('Allow AI to replace already-set Yoast title/meta description', 'ai-seo-autofix') . '</label></td></tr>';
         echo '</table>';
@@ -2400,15 +2385,11 @@ class AISEO_Admin_UI {
         $settings['yoast_integration'] = isset($_POST['yoast_integration']) ? '1' : '0';
         $settings['risk_tier'] = isset($_POST['risk_tier']) ? sanitize_text_field($_POST['risk_tier']) : 'safe';
 
-        $settings['gsc_client_id'] = isset($_POST['gsc_client_id']) ? sanitize_text_field($_POST['gsc_client_id']) : '';
-        $settings['gsc_client_secret'] = isset($_POST['gsc_client_secret']) ? sanitize_text_field($_POST['gsc_client_secret']) : '';
-        $settings['gsc_redirect_uri'] = isset($_POST['gsc_redirect_uri']) ? esc_url_raw($_POST['gsc_redirect_uri']) : '';
         $settings['gsc_primary_property'] = isset($_POST['gsc_primary_property']) ? sanitize_text_field($_POST['gsc_primary_property']) : '';
 
         $settings['llm_provider'] = isset($_POST['llm_provider']) && $_POST['llm_provider'] === 'gemini' ? 'gemini' : 'openai';
         $settings['openai_api_key'] = isset($_POST['openai_api_key']) ? sanitize_text_field(wp_unslash($_POST['openai_api_key'])) : '';
         $settings['gemini_api_key'] = isset($_POST['gemini_api_key']) ? sanitize_text_field(wp_unslash($_POST['gemini_api_key'])) : '';
-        $settings['pagespeed_api_key'] = isset($_POST['pagespeed_api_key']) ? sanitize_text_field(wp_unslash($_POST['pagespeed_api_key'])) : '';
         $settings['ai_auto_apply'] = isset($_POST['ai_auto_apply']) ? '1' : '0';
         $settings['llm_root_power'] = $settings['ai_auto_apply'];
         $settings['allow_override_existing_yoast_meta'] = isset($_POST['allow_override_existing_yoast_meta']) ? '1' : '0';
@@ -2646,6 +2627,7 @@ class AISEO_Admin_UI {
                 update_option('aiseo_gsc_write_scope_missing', '0', false);
                 $this->set_gsc_notice(true, __('Google Search Console connected.', 'ai-seo-autofix'));
             }
+            AISEO_Utils::enable_external_requests();
         }
 
         wp_redirect(admin_url('admin.php?page=aiseo-settings'));

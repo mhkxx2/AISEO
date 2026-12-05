@@ -172,4 +172,14 @@ class AISEO_Utils {
 
         return false;
     }
+
+    public static function enable_external_requests() {
+        $settings = get_option('aiseo_settings', array());
+        if (!is_array($settings)) {
+            $settings = array();
+        }
+        $settings['allow_external_requests'] = '1';
+        update_option('aiseo_settings', $settings, false);
+        update_option('aiseo_allow_external', '1', false);
+    }
 }
