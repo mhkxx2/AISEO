@@ -1288,8 +1288,15 @@ class AISEO_Issue_Engine {
         }
 
         $rows = $gsc_rows;
+        usort($rows, function ($a, $b) {
+            $a_imp = isset($a['impressions']) ? (float) $a['impressions'] : 0.0;
+            $b_imp = isset($b['impressions']) ? (float) $b['impressions'] : 0.0;
+            if ($a_imp === $b_imp) {
+                return 0;
+            }
+            return ($a_imp < $b_imp) ? 1 : -1;
+        });
         $issues = array();
-        $found = false;
 
         $avg_ctr = 0.0;
         $avg_count = 0;
@@ -1334,37 +1341,37 @@ class AISEO_Issue_Engine {
                 continue;
             }
 
+            $clicks = isset($row['clicks']) ? (float) $row['clicks'] : 0.0;
             $ctr = isset($row['ctr']) ? (float) $row['ctr'] : 0.0;
             if ($ctr <= 0 && $impressions > 0) {
-                $clicks = isset($row['clicks']) ? (float) $row['clicks'] : 0.0;
                 $ctr = $clicks / $impressions;
             }
 
             $expected = $this->expected_ctr_for_position($position);
-            $low_ctr = $ctr > 0 && $ctr < ($expected * 0.5);
-            if (!$low_ctr && $avg_ctr > 0 && $ctr > 0 && $position <= 10 && $ctr < ($avg_ctr * 0.6) && $ctr < $expected) {
+            $low_ctr = $ctr < 0.015 || $ctr < ($expected * 0.5);
+            if (!$low_ctr && $avg_ctr > 0 && $position <= 10 && $ctr < ($avg_ctr * 0.6) && $ctr < $expected) {
                 $low_ctr = true;
             }
             if (!$low_ctr) {
                 continue;
             }
 
-            if ($this->keyword_in_text($keyword, $title)) {
-                continue;
-            }
+            $in_title = $this->keyword_in_text($keyword, $title);
+            $recommendation = $in_title
+                ? sprintf(__('"%s" is on page 1 with a weak click rate. Rewrite the title and meta description so the result is more specific and clickable.', 'ai-seo-autofix'), $keyword)
+                : sprintf(__('High impressions but low CTR for "%s". Add the query to the title and write a clearer meta description.', 'ai-seo-autofix'), $keyword);
 
             $issues[] = array(
                 'type' => 'OPPORTUNITY_LOW_CTR',
                 'keyword' => $keyword,
                 'impressions' => $impressions,
-                'clicks' => isset($row['clicks']) ? (float) $row['clicks'] : 0.0,
+                'clicks' => $clicks,
                 'ctr' => $ctr,
                 'current_pos' => $position,
                 'url' => $url,
-                'recommendation' => sprintf(__('High impressions but low CTR for "%s". Improve title and meta description to boost clicks.', 'ai-seo-autofix'), $keyword)
+                'recommendation' => $recommendation
             );
-            $found = true;
-            if ($found) {
+            if (count($issues) >= 5) {
                 break;
             }
         }
@@ -1482,7 +1489,21 @@ class AISEO_Issue_Engine {
                 continue;
             }
 
-            if (count($found_types) >= 3) {
+            if (empty($found_types['STRIKING_DISTANCE_OPTIMIZATION'])) {
+                $issues[] = array(
+                    'type' => 'STRIKING_DISTANCE_OPTIMIZATION',
+                    'keyword' => $keyword,
+                    'impressions' => $impressions,
+                    'clicks' => $clicks,
+                    'ctr' => $ctr,
+                    'current_pos' => $position,
+                    'url' => $url,
+                    'recommendation' => sprintf(__('"%s" is ranking between positions 10 and 30. Strengthen the title, intro, and a dedicated section to push it onto page 1.', 'ai-seo-autofix'), $keyword)
+                );
+                $found_types['STRIKING_DISTANCE_OPTIMIZATION'] = true;
+            }
+
+            if (count($found_types) >= 4) {
                 break;
             }
         }

@@ -259,14 +259,29 @@ class AISEO_DB {
         return $this->wpdb->get_row($this->wpdb->prepare("SELECT * FROM $table WHERE id = %d", (int) $issue_id), ARRAY_A);
     }
 
-    public function get_open_issue_by_type_url($issue_type, $url) {
+    public function get_open_issue_by_type_url($issue_type, $url, $query = '') {
         $table = $this->table('aiseo_issues');
         $sql = $this->wpdb->prepare(
-            "SELECT * FROM $table WHERE issue_type = %s AND url = %s AND status IN ('new','open','pending') ORDER BY id DESC LIMIT 1",
+            "SELECT * FROM $table WHERE issue_type = %s AND url = %s AND status IN ('new','open','pending') ORDER BY id DESC LIMIT 20",
             sanitize_text_field($issue_type),
             $url
         );
-        return $this->wpdb->get_row($sql, ARRAY_A);
+        $rows = $this->wpdb->get_results($sql, ARRAY_A);
+        if (empty($rows)) {
+            return null;
+        }
+        $query = strtolower(trim((string) $query));
+        if ($query === '') {
+            return $rows[0];
+        }
+        foreach ($rows as $row) {
+            $evidence = !empty($row['evidence_json']) ? AISEO_Utils::json_decode($row['evidence_json']) : array();
+            $existing_query = isset($evidence['query']) ? strtolower(trim((string) $evidence['query'])) : '';
+            if ($existing_query === $query) {
+                return $row;
+            }
+        }
+        return null;
     }
 
     public function upsert_open_issue($issue) {
@@ -276,7 +291,11 @@ class AISEO_DB {
             return 0;
         }
 
-        $existing = $this->get_open_issue_by_type_url($issue_type, $url);
+        $query = '';
+        if (isset($issue['evidence']['query'])) {
+            $query = trim((string) $issue['evidence']['query']);
+        }
+        $existing = $this->get_open_issue_by_type_url($issue_type, $url, $query);
         if ($existing) {
             $update = array();
             if (isset($issue['severity'])) {

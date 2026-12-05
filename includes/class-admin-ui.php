@@ -1085,7 +1085,7 @@ class AISEO_Admin_UI {
         if (!current_user_can('manage_options')) {
             return;
         }
-        $issues = $this->db->get_recent_issues(120);
+        $issues = method_exists($this->db, 'get_open_issues') ? $this->db->get_open_issues(500) : $this->db->get_recent_issues(300);
         $striking_issues = array();
         $map_issues = array();
         $gap_issues = array();
@@ -1100,7 +1100,16 @@ class AISEO_Admin_UI {
             'SD_MISSING_IN_INTRO',
             'SD_CONTENT_DEPTH'
         );
-        $map_issue_types = array('STRIKING_DISTANCE_OPTIMIZATION');
+        $map_issue_types = array(
+            'STRIKING_DISTANCE_OPTIMIZATION',
+            'STRIKING_DISTANCE',
+            'STRIKING_DISTANCE_TITLE_FIX',
+            'STRIKING_DISTANCE_INTRO_FIX',
+            'STRIKING_DISTANCE_DEPTH_BOOST',
+            'SD_MISSING_IN_TITLE',
+            'SD_MISSING_IN_INTRO',
+            'SD_CONTENT_DEPTH'
+        );
         foreach ($issues as $issue) {
             $status = !empty($issue->status) ? (string) $issue->status : '';
             if ($status !== '' && !in_array($status, array('new', 'open', 'pending'), true)) {
@@ -1249,6 +1258,7 @@ class AISEO_Admin_UI {
             echo '</div>';
             echo '</div>';
 
+            $map_seen = array();
             if (!empty($map_issues)) {
                 echo '<div class="aiseo-opportunity-grid">';
                 foreach ($map_issues as $issue) {
@@ -1257,6 +1267,11 @@ class AISEO_Admin_UI {
                     $position = isset($evidence['avg_position']) ? number_format((float) $evidence['avg_position'], 1) : '-';
                     $impressions = isset($evidence['impressions_28d']) ? (float) $evidence['impressions_28d'] : 0.0;
                     $url = isset($issue->url) ? (string) $issue->url : '-';
+                    $map_key = strtolower($keyword . '|' . $url);
+                    if (isset($map_seen[$map_key])) {
+                        continue;
+                    }
+                    $map_seen[$map_key] = true;
                     $traffic_label = __('Low', 'ai-seo-autofix');
                     if ($impressions >= 200) {
                         $traffic_label = __('High', 'ai-seo-autofix');
