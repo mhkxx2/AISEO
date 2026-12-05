@@ -23,6 +23,7 @@ class AISEO_GitHub_Updater {
         add_filter('plugin_action_links_' . $this->plugin_basename, array($this, 'action_links'));
         add_action('admin_post_aiseo_toggle_auto_update', array($this, 'toggle_auto_update'));
         add_action('admin_post_aiseo_check_updates', array($this, 'check_updates_now'));
+        add_action('admin_post_aiseo_install_update', array($this, 'install_update_now'));
         add_action('admin_notices', array($this, 'render_update_notice'));
         add_action('init', array($this, 'enable_auto_updates'));
     }
@@ -40,7 +41,9 @@ class AISEO_GitHub_Updater {
             return $transient;
         }
         if ($offer === false) {
-            unset($transient->response[$this->plugin_basename]);
+            if (!$this->release_was_cached) {
+                unset($transient->response[$this->plugin_basename]);
+            }
             return $transient;
         }
 
@@ -76,6 +79,52 @@ class AISEO_GitHub_Updater {
         return $links;
     }
 
+    public function install_update_now() {
+        if (!current_user_can('update_plugins')) {
+            wp_die(esc_html__('Unauthorized', 'ai-seo-autofix'));
+        }
+        check_admin_referer('aiseo_install_update');
+        delete_transient($this->cache_key);
+        delete_site_transient('update_plugins');
+
+        $release = $this->get_latest_release(true);
+        $current = $this->installed_version();
+        if (empty($release['version']) || empty($release['zipball_url']) || version_compare($release['version'], $current, '<=')) {
+            wp_safe_redirect(admin_url('plugins.php?aiseo_update=current'));
+            exit;
+        }
+
+        require_once ABSPATH . 'wp-admin/includes/file.php';
+        require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+        require_once ABSPATH . 'wp-admin/includes/class-plugin-upgrader.php';
+
+        $skin = new Automatic_Upgrader_Skin();
+        $upgrader = new Plugin_Upgrader($skin);
+        $result = $upgrader->run(array(
+            'package' => $release['zipball_url'],
+            'destination' => WP_PLUGIN_DIR,
+            'clear_destination' => true,
+            'clear_working' => true,
+            'hook_extra' => array(
+                'plugin' => $this->plugin_basename,
+                'type' => 'plugin',
+                'action' => 'update'
+            )
+        ));
+
+        if (is_wp_error($result) || $result === false) {
+            $message = is_wp_error($result) ? $result->get_error_message() : __('Update failed.', 'ai-seo-autofix');
+            set_transient('aiseo_growth_notice', array('ok' => false, 'message' => $message), MINUTE_IN_SECONDS);
+            wp_safe_redirect(admin_url('plugins.php'));
+            exit;
+        }
+
+        wp_clean_plugins_cache(true);
+        wp_safe_redirect(admin_url('plugins.php?aiseo_update=done'));
+        exit;
+    }
+
     public function check_updates_now() {
         if (!current_user_can('update_plugins')) {
             wp_die(esc_html__('Unauthorized', 'ai-seo-autofix'));
@@ -98,7 +147,7 @@ class AISEO_GitHub_Updater {
         if (!$offer) {
             return;
         }
-        $url = wp_nonce_url(self_admin_url('update.php?action=upgrade-plugin&plugin=' . $this->plugin_basename), 'upgrade-plugin_' . $this->plugin_basename);
+        $url = wp_nonce_url(admin_url('admin-post.php?action=aiseo_install_update'), 'aiseo_install_update');
         echo '<div class="notice notice-warning"><p>';
         echo esc_html(sprintf(__('AI SEO AutoFix %1$s is available. You are running %2$s.', 'ai-seo-autofix'), $offer->new_version, defined('AISEO_AUTOFIX_VERSION') ? AISEO_AUTOFIX_VERSION : ''));
         echo ' <a href="' . esc_url($url) . '">' . esc_html__('Update now', 'ai-seo-autofix') . '</a>';
@@ -117,7 +166,7 @@ class AISEO_GitHub_Updater {
         if ($installed !== '' && version_compare($offer->new_version, $installed, '<=')) {
             return;
         }
-        $url = wp_nonce_url(self_admin_url('update.php?action=upgrade-plugin&plugin=' . $this->plugin_basename), 'upgrade-plugin_' . $this->plugin_basename);
+        $url = wp_nonce_url(admin_url('admin-post.php?action=aiseo_install_update'), 'aiseo_install_update');
         echo '<tr class="plugin-update-tr active"><td colspan="4" class="plugin-update colspanchange"><div class="update-message notice inline notice-warning notice-alt"><p>';
         echo esc_html(sprintf(__('AI SEO AutoFix %s is available.', 'ai-seo-autofix'), $offer->new_version));
         echo ' <a href="' . esc_url($url) . '">' . esc_html__('Update now', 'ai-seo-autofix') . '</a>';
@@ -251,10 +300,28 @@ class AISEO_GitHub_Updater {
         return $args;
     }
 
-    private function get_latest_release() {
-        $cached = get_transient($this->cache_key);
-        if (is_array($cached) && !empty($cached['version']) && !empty($cached['zipball_url'])) {
-            return $cached;
+    private $release_was_cached = false;
+
+    private function installed_version() {
+        $header = '0.0.0';
+        if (function_exists('get_file_data')) {
+            $data = get_file_data($this->plugin_file, array('Version' => 'Version'));
+            if (!empty($data['Version'])) {
+                $header = (string) $data['Version'];
+            }
+        }
+        $constant = defined('AISEO_AUTOFIX_VERSION') ? (string) AISEO_AUTOFIX_VERSION : $header;
+        return version_compare($header, $constant, '<') ? $header : $constant;
+    }
+
+    private function get_latest_release($force = false) {
+        $this->release_was_cached = false;
+        if (!$force) {
+            $cached = get_transient($this->cache_key);
+            if (is_array($cached) && !empty($cached['version']) && !empty($cached['zipball_url'])) {
+                $this->release_was_cached = true;
+                return $cached;
+            }
         }
 
         $repo = $this->get_repo();
@@ -296,9 +363,19 @@ class AISEO_GitHub_Updater {
         if (empty($release['version']) || empty($release['zipball_url'])) {
             return null;
         }
-        $current = defined('AISEO_AUTOFIX_VERSION') ? AISEO_AUTOFIX_VERSION : '0.0.0';
+        $current = $this->installed_version();
         if (version_compare($release['version'], $current, '<=')) {
-            return false;
+            if ($this->release_was_cached) {
+                delete_transient($this->cache_key);
+                $fresh = $this->get_latest_release(true);
+                if (!empty($fresh['version']) && version_compare($fresh['version'], $current, '>')) {
+                    $release = $fresh;
+                } else {
+                    return false;
+                }
+            } else {
+                return false;
+            }
         }
         return (object) array(
             'id' => 'https://github.com/mhkxx2/AISEO',
