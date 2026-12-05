@@ -6250,11 +6250,11 @@ class AISEO_Issue_Engine {
         if (!is_array($settings)) {
             return false;
         }
-        $openai_key = isset($settings['openai_api_key']) ? trim((string) $settings['openai_api_key']) : '';
-        $gemini_key = isset($settings['gemini_api_key']) ? trim((string) $settings['gemini_api_key']) : '';
-        $claude_key = isset($settings['claude_api_key']) ? trim((string) $settings['claude_api_key']) : '';
-        $deepseek_key = isset($settings['deepseek_api_key']) ? trim((string) $settings['deepseek_api_key']) : '';
-        $grok_key = isset($settings['grok_api_key']) ? trim((string) $settings['grok_api_key']) : '';
-        return ($openai_key !== '' || $gemini_key !== '' || $claude_key !== '' || $deepseek_key !== '' || $grok_key !== '');
+        foreach (array('openai_api_key', 'gemini_api_key', 'claude_api_key', 'deepseek_api_key', 'grok_api_key') as $field) {
+            if (AISEO_Utils::secret_is_set(isset($settings[$field]) ? $settings[$field] : '')) {
+                return true;
+            }
+        }
+        return false;
     }
 }

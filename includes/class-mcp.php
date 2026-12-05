@@ -246,19 +246,17 @@ class AISEO_MCP {
     }
 
     private function provider_configured($settings, $provider) {
+        $field = 'openai_api_key';
         if ($provider === 'gemini') {
-            return trim((string) (isset($settings['gemini_api_key']) ? $settings['gemini_api_key'] : '')) !== '';
+            $field = 'gemini_api_key';
+        } elseif ($provider === 'claude') {
+            $field = 'claude_api_key';
+        } elseif ($provider === 'deepseek') {
+            $field = 'deepseek_api_key';
+        } elseif ($provider === 'grok') {
+            $field = 'grok_api_key';
         }
-        if ($provider === 'claude') {
-            return trim((string) (isset($settings['claude_api_key']) ? $settings['claude_api_key'] : '')) !== '';
-        }
-        if ($provider === 'deepseek') {
-            return trim((string) (isset($settings['deepseek_api_key']) ? $settings['deepseek_api_key'] : '')) !== '';
-        }
-        if ($provider === 'grok') {
-            return trim((string) (isset($settings['grok_api_key']) ? $settings['grok_api_key'] : '')) !== '';
-        }
-        return trim((string) (isset($settings['openai_api_key']) ? $settings['openai_api_key'] : '')) !== '';
+        return AISEO_Utils::secret_is_set(isset($settings[$field]) ? $settings[$field] : '');
     }
 
     private function list_issues($arguments) {

@@ -1091,12 +1091,16 @@ class AISEO_LLM_Client {
 
     private function get_setting($key, $default = '') {
         if ($this->settings === null || !is_array($this->settings)) {
-            $this->settings = get_option('aiseo_settings', array());
+            $this->settings = AISEO_Utils::protect_settings(get_option('aiseo_settings', array()));
             if (!is_array($this->settings)) {
                 $this->settings = array();
             }
         }
-        return isset($this->settings[$key]) ? $this->settings[$key] : $default;
+        $value = isset($this->settings[$key]) ? $this->settings[$key] : $default;
+        if (in_array($key, AISEO_Utils::secret_fields(), true)) {
+            return AISEO_Utils::open_secret($value);
+        }
+        return $value;
     }
 
     private function get_numeric_option($options, $key, $value, $min, $max, $fallback) {

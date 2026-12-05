@@ -182,4 +182,77 @@ class AISEO_Utils {
         update_option('aiseo_settings', $settings, false);
         update_option('aiseo_allow_external', '1', false);
     }
+
+    public static function secret_fields() {
+        return array('openai_api_key', 'gemini_api_key', 'claude_api_key', 'deepseek_api_key', 'grok_api_key');
+    }
+
+    public static function seal_secret($plain) {
+        $plain = trim((string) $plain);
+        if ($plain === '' || self::is_sealed($plain)) {
+            return $plain;
+        }
+        if (!function_exists('openssl_encrypt') || !defined('AUTH_KEY')) {
+            return $plain;
+        }
+        $iv = random_bytes(16);
+        $cipher = openssl_encrypt($plain, 'AES-256-CBC', self::secret_key(), OPENSSL_RAW_DATA, $iv);
+        if ($cipher === false) {
+            return $plain;
+        }
+        return 'aiseo1:' . base64_encode($iv . $cipher);
+    }
+
+    public static function open_secret($stored) {
+        $stored = (string) $stored;
+        if ($stored === '' || !self::is_sealed($stored)) {
+            return $stored;
+        }
+        if (!function_exists('openssl_decrypt') || !defined('AUTH_KEY')) {
+            return '';
+        }
+        $raw = base64_decode(substr($stored, 7), true);
+        if ($raw === false || strlen($raw) < 17) {
+            return '';
+        }
+        $plain = openssl_decrypt(substr($raw, 16), 'AES-256-CBC', self::secret_key(), OPENSSL_RAW_DATA, substr($raw, 0, 16));
+        return is_string($plain) ? $plain : '';
+    }
+
+    public static function secret_is_set($stored) {
+        return trim(self::open_secret($stored)) !== '';
+    }
+
+    public static function protect_settings($settings) {
+        if (!is_array($settings)) {
+            return array();
+        }
+        $changed = false;
+        foreach (self::secret_fields() as $field) {
+            if (!isset($settings[$field]) || !is_string($settings[$field]) || $settings[$field] === '') {
+                continue;
+            }
+            if (self::is_sealed($settings[$field])) {
+                continue;
+            }
+            $sealed = self::seal_secret($settings[$field]);
+            if ($sealed !== $settings[$field]) {
+                $settings[$field] = $sealed;
+                $changed = true;
+            }
+        }
+        if ($changed) {
+            update_option('aiseo_settings', $settings, true);
+        }
+        return $settings;
+    }
+
+    public static function is_sealed($value) {
+        return strpos((string) $value, 'aiseo1:') === 0;
+    }
+
+    private static function secret_key() {
+        $extra = defined('SECURE_AUTH_KEY') ? SECURE_AUTH_KEY : '';
+        return hash('sha256', AUTH_KEY . $extra, true);
+    }
 }

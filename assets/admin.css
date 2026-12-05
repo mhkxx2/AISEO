@@ -1043,6 +1043,26 @@ Table of Contents:
   vertical-align: baseline;
 }
 
+.aiseo-key-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.aiseo-key-connected {
+  display: inline-flex;
+  align-items: center;
+  background: #10b981;
+  color: #fff;
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
 /* 11. Responsive */
 @media (max-width: 1200px) {
   .aiseo-stat-grid {
