@@ -15,6 +15,7 @@ class AISEO_Admin_UI {
         $this->db = $db;
         $this->llm = $llm_client;
 
+        add_action('admin_head', array($this, 'print_logo_styles'));
         add_action('admin_init', array($this, 'maybe_start_onboarding'));
         add_action('admin_notices', array($this, 'render_setup_notice'));
         add_action('admin_menu', array($this, 'register_menu'));
@@ -180,7 +181,7 @@ class AISEO_Admin_UI {
     }
 
     public function register_menu() {
-        add_menu_page(__('AI SEO AutoFix', 'ai-seo-autofix'), __('AI SEO AutoFix', 'ai-seo-autofix'), 'manage_options', 'aiseo-dashboard', array($this, 'render_dashboard'), 'dashicons-chart-area');
+        add_menu_page(__('AI SEO AutoFix', 'ai-seo-autofix'), __('AI SEO AutoFix', 'ai-seo-autofix'), 'manage_options', 'aiseo-dashboard', array($this, 'render_dashboard'), AISEO_AUTOFIX_URL . 'assets/logo.png');
         add_submenu_page('aiseo-dashboard', __('Issues', 'ai-seo-autofix'), __('Issues', 'ai-seo-autofix'), 'manage_options', 'aiseo-issues', array($this, 'render_issues'));
         add_submenu_page('aiseo-dashboard', __('Fix Log', 'ai-seo-autofix'), __('Fix Log', 'ai-seo-autofix'), 'manage_options', 'aiseo-fixes', array($this, 'render_fixes'));
         add_submenu_page('aiseo-dashboard', __('Growth', 'ai-seo-autofix'), __('Growth', 'ai-seo-autofix'), 'manage_options', 'aiseo-growth', array($this, 'render_growth'));
@@ -293,6 +294,7 @@ class AISEO_Admin_UI {
 
         echo '<div class="aiseo-header">';
         echo '<div class="aiseo-title-block">';
+        echo $this->logo_markup();
         echo '<h1>' . esc_html__('AI SEO AutoFix', 'ai-seo-autofix') . '</h1>';
         echo '<p>' . esc_html__('Premium AI SEO Specialist for WordPress', 'ai-seo-autofix') . '</p>';
         echo '</div>';
@@ -603,6 +605,7 @@ class AISEO_Admin_UI {
         }
         $url = admin_url('admin.php?page=aiseo-dashboard&aiseo_setup=1');
         echo '<div class="notice notice-info aiseo-setup-notice"><p>';
+        echo $this->logo_markup(20);
         echo '<strong>' . esc_html__('AISEO setup is waiting.', 'ai-seo-autofix') . '</strong> ';
         echo esc_html__('Connect Google Search Console to start reading queries, pages, and indexing data.', 'ai-seo-autofix') . ' ';
         echo '<a class="button button-primary" href="' . esc_url($url) . '">' . esc_html__('Start setup', 'ai-seo-autofix') . '</a>';
@@ -618,6 +621,22 @@ class AISEO_Admin_UI {
         exit;
     }
 
+    public function print_logo_styles() {
+        $plugin = plugin_basename(AISEO_AUTOFIX_PATH . 'ai-seo-autofix.php');
+        echo '<style id="aiseo-logo-styles">';
+        echo '#adminmenu #toplevel_page_aiseo-dashboard .wp-menu-image img{width:20px;height:20px;padding:7px 0 0;opacity:1;object-fit:cover;border-radius:4px;}';
+        echo 'tr[data-plugin="' . esc_attr($plugin) . '"] .plugin-title strong{display:inline-flex;align-items:center;gap:8px;}';
+        echo 'tr[data-plugin="' . esc_attr($plugin) . '"] .plugin-title strong::before{content:"";width:28px;height:28px;border-radius:6px;background:url(' . esc_url(AISEO_AUTOFIX_URL . 'assets/logo.png') . ') center/cover no-repeat;}';
+        echo '.aiseo-setup-notice .aiseo-logo{width:20px;height:20px;border-radius:4px;vertical-align:text-bottom;margin-right:6px;}';
+        echo '</style>';
+    }
+
+    private function logo_markup($size = 48) {
+        $size = max(16, (int) $size);
+        $class = $size <= 24 ? 'aiseo-logo aiseo-logo--small' : 'aiseo-logo';
+        return '<img class="' . esc_attr($class) . '" src="' . esc_url(AISEO_AUTOFIX_URL . 'assets/logo.png') . '" width="' . $size . '" height="' . $size . '" alt="' . esc_attr__('AISEO', 'ai-seo-autofix') . '">';
+    }
+
     private function gsc_is_connected() {
         $tokens = (new AISEO_Auth())->get_tokens();
         return !empty($tokens['access_token']);
@@ -631,6 +650,7 @@ class AISEO_Admin_UI {
         $skip = wp_nonce_url(admin_url('admin-post.php?action=aiseo_skip_onboarding'), 'aiseo_skip_onboarding');
         echo '<div class="aiseo-onboarding" role="dialog" aria-modal="true" aria-labelledby="aiseo-onboarding-title">';
         echo '<div class="aiseo-onboarding-card">';
+        echo $this->logo_markup();
         echo '<p class="aiseo-onboarding-kicker">' . esc_html__('AISEO setup', 'ai-seo-autofix') . '</p>';
         echo '<h2 id="aiseo-onboarding-title">' . esc_html__('Connect Search Console', 'ai-seo-autofix') . '</h2>';
         echo '<p>' . esc_html__('AISEO uses your own Search Console property to find queries, pages, and indexing issues. Google asks for that access once. No separate Google Cloud app is required.', 'ai-seo-autofix') . '</p>';
@@ -718,6 +738,7 @@ class AISEO_Admin_UI {
         echo '<div class="wrap aiseo-dashboard">';
         echo '<div class="aiseo-header">';
         echo '<div class="aiseo-title-block">';
+        echo $this->logo_markup();
         echo '<h1>' . esc_html__('Issues', 'ai-seo-autofix') . '</h1>';
         echo '<p>' . esc_html__('All GSC and AI-detected site health issues.', 'ai-seo-autofix') . '</p>';
         echo '</div>';
@@ -841,6 +862,7 @@ class AISEO_Admin_UI {
         echo '<div class="wrap aiseo-dashboard">';
         echo '<div class="aiseo-header">';
         echo '<div class="aiseo-title-block">';
+        echo $this->logo_markup();
         echo '<h1>' . esc_html__('Fix Log', 'ai-seo-autofix') . '</h1>';
         echo '<p>' . esc_html__('Track applied, pending, and failed fixes.', 'ai-seo-autofix') . '</p>';
         echo '</div>';
@@ -1106,6 +1128,7 @@ class AISEO_Admin_UI {
         echo '<div class="wrap aiseo-dashboard">';
         echo '<div class="aiseo-header">';
         echo '<div class="aiseo-title-block">';
+        echo $this->logo_markup();
         echo '<h1>' . esc_html__('Growth', 'ai-seo-autofix') . '</h1>';
         echo '<p>' . esc_html__('Page 2 opportunities and quick wins from Search Console.', 'ai-seo-autofix') . '</p>';
         echo '</div>';
@@ -1418,6 +1441,7 @@ class AISEO_Admin_UI {
         echo '<div class="wrap aiseo-dashboard">';
         echo '<div class="aiseo-header">';
         echo '<div class="aiseo-title-block">';
+        echo $this->logo_markup();
         echo '<h1>' . esc_html__('Settings', 'ai-seo-autofix') . '</h1>';
         echo '<p>' . esc_html__('Configure API keys, automation, and schema preferences.', 'ai-seo-autofix') . '</p>';
         echo '</div>';

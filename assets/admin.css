@@ -41,9 +41,35 @@ Table of Contents:
   margin: 12px 0 8px;
 }
 
+.aiseo-title-block {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+}
+
+.aiseo-logo {
+  grid-row: 1 / span 2;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+}
+
+.aiseo-logo--small {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  vertical-align: text-bottom;
+  margin-right: 6px;
+}
+
 .aiseo-title-block p {
   margin: 6px 0 0;
   color: var(--aiseo-muted);
+}
+
+.aiseo-onboarding-card .aiseo-logo {
+  margin-bottom: 12px;
 }
 
 .aiseo-header-actions {
