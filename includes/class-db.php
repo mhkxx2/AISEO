@@ -194,6 +194,37 @@ class AISEO_DB {
         return $this->wpdb->get_results($sql);
     }
 
+    public function get_issues_filtered($statuses, $types, $limit) {
+        $table = $this->table('aiseo_issues');
+        $limit = max(1, min(100, (int) $limit));
+        $allowed = array('new', 'open', 'pending', 'resolved', 'ignored');
+        $statuses = array_values(array_intersect($allowed, array_map('strval', (array) $statuses)));
+        if (empty($statuses)) {
+            $statuses = array('new', 'open', 'pending');
+        }
+        $where = "status IN ('" . implode("','", array_map('esc_sql', $statuses)) . "')";
+        $params = array();
+        $parts = array();
+        foreach ((array) $types as $type) {
+            $type = strtoupper(trim((string) $type));
+            if ($type === '') {
+                continue;
+            }
+            if (substr($type, -1) === '%') {
+                $parts[] = 'issue_type LIKE %s';
+            } else {
+                $parts[] = 'issue_type = %s';
+            }
+            $params[] = $type;
+        }
+        if (!empty($parts)) {
+            $where .= ' AND (' . implode(' OR ', $parts) . ')';
+        }
+        $params[] = $limit;
+        $sql = "SELECT * FROM $table WHERE $where ORDER BY created_at DESC LIMIT %d";
+        return $this->wpdb->get_results($this->wpdb->prepare($sql, $params));
+    }
+
     public function replace_gsc_properties($user_id, $properties) {
         $table = $this->table('aiseo_gsc_properties');
         $user_id = (int) $user_id;

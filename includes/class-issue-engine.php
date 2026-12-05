@@ -877,6 +877,7 @@ class AISEO_Issue_Engine {
         }
 
         $issues = 0;
+        $saved_urls = array();
         $window_start = isset($recent['startDate']) ? (string) $recent['startDate'] : $window['startDate'];
         $window_end = isset($recent['endDate']) ? (string) $recent['endDate'] : $window['endDate'];
         $metrics_caution = !empty($recent['metricsCaution']) || AISEO_GSC_Client::metrics_need_caution($window_start, $window_end);
@@ -916,10 +917,19 @@ class AISEO_Issue_Engine {
             ));
             if ($issue_id > 0) {
                 $issues += 1;
+                $saved_urls[] = $url;
             }
         }
 
-        return array('ok' => true, 'checked' => count($recent['rows']), 'issues' => $issues);
+        return array(
+            'ok' => true,
+            'kind' => 'search_console_decay',
+            'issue_type' => 'CONTENT_DECAY',
+            'checked' => count($recent['rows']),
+            'issues' => $issues,
+            'urls' => $saved_urls,
+            'note' => 'Search Console traffic decay, not page speed. Use the cwv or speed scan for Core Web Vitals.'
+        );
     }
 
     public function detect_striking_distance_keywords($days = 30, $min_impressions = 100, $force = false) {
@@ -1836,26 +1846,36 @@ class AISEO_Issue_Engine {
         return $payload;
     }
 
-    public function run_cwv_detection() {
+    public function run_cwv_detection($url = '', $max_urls = 1) {
         $settings = $this->get_settings();
         $api_key = isset($settings['pagespeed_api_key']) ? trim((string) $settings['pagespeed_api_key']) : '';
+        $max_urls = max(1, min(4, (int) $max_urls));
 
-        $urls = array(home_url('/'));
-        foreach ($this->get_recent_post_urls(3) as $url) {
+        $urls = array();
+        $url = is_string($url) ? trim($url) : '';
+        if ($url !== '') {
             $urls[] = $url;
+        } else {
+            $urls[] = home_url('/');
+            if ($max_urls > 1) {
+                foreach ($this->get_recent_post_urls($max_urls - 1) as $extra) {
+                    $urls[] = $extra;
+                }
+            }
         }
-        $urls = array_values(array_unique(array_filter($urls)));
-        $urls = array_slice($urls, 0, 4);
+        $urls = array_slice(array_values(array_unique(array_filter($urls))), 0, $max_urls);
 
         $issues = 0;
         $checked = 0;
-        foreach ($urls as $idx => $url) {
-            if ($idx > 0) {
-                // Basic quota safety for free PSI keys.
-                usleep(450000);
-            }
-            $psi = $this->fetch_pagespeed_metrics($url, $api_key);
+        $rows = array();
+        $errors = array();
+        foreach ($urls as $one) {
+            $psi = $this->fetch_pagespeed_metrics($one, $api_key);
             if (empty($psi['ok'])) {
+                $errors[] = array(
+                    'url' => $one,
+                    'error' => isset($psi['error']) ? (string) $psi['error'] : __('PageSpeed API error', 'ai-seo-autofix')
+                );
                 $psi_error = isset($psi['error']) ? strtolower((string) $psi['error']) : '';
                 if ($psi_error !== '' && (strpos($psi_error, 'quota') !== false || strpos($psi_error, 'rate') !== false)) {
                     break;
@@ -1863,72 +1883,132 @@ class AISEO_Issue_Engine {
                 continue;
             }
             $checked += 1;
-
-            $lcp_ms = isset($psi['lcp_ms']) ? (int) $psi['lcp_ms'] : 0;
-            $cls = isset($psi['cls']) ? (float) $psi['cls'] : 0.0;
-
-            if ($lcp_ms > 2500) {
-                $severity = $lcp_ms > 4000 ? 4 : 3;
-                $impact_score = $this->estimate_impact_score($severity, 'CWV_LCP_HIGH', $url, 0, 0);
-                $issue_id = (int) $this->db->upsert_open_issue(array(
-                    'snapshot_id' => 0,
-                    'issue_type' => 'CWV_LCP_HIGH',
-                    'severity' => $severity,
-                    'url' => $url,
-                    'evidence' => array(
-                        'source' => 'pagespeed_insights',
-                        'lcp_ms' => $lcp_ms,
-                        'cls' => $cls,
-                        'impact_score' => $impact_score,
-                        'human_explanation' => __('LCP is slow. Optimize the hero image, render-blocking CSS and JavaScript, and server response time.', 'ai-seo-autofix'),
-                        'suggested_fixes' => array(
-                            __('Compress the hero image and convert it to WebP.', 'ai-seo-autofix'),
-                            __('Inline critical CSS and defer the rest.', 'ai-seo-autofix'),
-                            __('Delay third-party scripts.', 'ai-seo-autofix')
-                        )
-                    ),
-                    'recommended_fix_type' => 'NO_ACTION',
-                    'status' => 'new'
-                ));
-                if ($issue_id > 0) {
-                    $issues += 1;
-                }
-            } else {
-                $this->resolve_issue_if_open('CWV_LCP_HIGH', $url);
-            }
-
-            if ($cls > 0.10) {
-                $severity = $cls > 0.25 ? 4 : 3;
-                $impact_score = $this->estimate_impact_score($severity, 'CWV_CLS_HIGH', $url, 0, 0);
-                $issue_id = (int) $this->db->upsert_open_issue(array(
-                    'snapshot_id' => 0,
-                    'issue_type' => 'CWV_CLS_HIGH',
-                    'severity' => $severity,
-                    'url' => $url,
-                    'evidence' => array(
-                        'source' => 'pagespeed_insights',
-                        'lcp_ms' => $lcp_ms,
-                        'cls' => $cls,
-                        'impact_score' => $impact_score,
-                        'human_explanation' => __('CLS is high. Set media dimensions and use stable containers to prevent layout shift.', 'ai-seo-autofix'),
-                        'suggested_fixes' => array(
-                            __('Set width and height attributes on images and iframes.', 'ai-seo-autofix'),
-                            __('Reserve space for ads and embeds.', 'ai-seo-autofix'),
-                            __('Avoid dynamic inserts above the fold.', 'ai-seo-autofix')
-                        )
-                    ),
-                    'recommended_fix_type' => 'NO_ACTION',
-                    'status' => 'new'
-                ));
-                if ($issue_id > 0) {
-                    $issues += 1;
-                }
-            } else {
-                $this->resolve_issue_if_open('CWV_CLS_HIGH', $url);
-            }
+            $created = $this->store_cwv_issues($one, $psi);
+            $issues += count($created);
+            $rows[] = array(
+                'url' => $one,
+                'score' => isset($psi['score']) ? (int) $psi['score'] : 0,
+                'lcp_ms' => isset($psi['lcp_ms']) ? (int) $psi['lcp_ms'] : 0,
+                'cls' => isset($psi['cls']) ? (float) $psi['cls'] : 0.0,
+                'inp_ms' => isset($psi['inp_ms']) ? (int) $psi['inp_ms'] : 0,
+                'field_data' => !empty($psi['field_data']),
+                'issue_ids' => $created
+            );
         }
 
-        return array('ok' => true, 'checked' => $checked, 'issues' => $issues);
+        $ok = $checked > 0;
+        return array(
+            'ok' => $ok,
+            'kind' => 'page_speed',
+            'checked' => $checked,
+            'issues' => $issues,
+            'results' => $rows,
+            'errors' => $errors,
+            'error' => $ok ? '' : (isset($errors[0]['error']) ? (string) $errors[0]['error'] : __('PageSpeed API error', 'ai-seo-autofix'))
+        );
+    }
+
+    private function store_cwv_issues($url, $psi) {
+        $lcp_ms = isset($psi['lcp_ms']) ? (int) $psi['lcp_ms'] : 0;
+        $cls = isset($psi['cls']) ? (float) $psi['cls'] : 0.0;
+        $inp_ms = isset($psi['inp_ms']) ? (int) $psi['inp_ms'] : 0;
+        $score = isset($psi['score']) ? (int) $psi['score'] : 0;
+        $ids = array();
+
+        if ($lcp_ms > 2500) {
+            $ids[] = $this->upsert_cwv_issue(
+                'CWV_LCP_HIGH',
+                $url,
+                $lcp_ms > 4000 ? 4 : 3,
+                $psi,
+                __('LCP is slow. Optimize the hero image, render-blocking CSS and JavaScript, and server response time.', 'ai-seo-autofix'),
+                array(
+                    __('Compress the hero image and convert it to WebP.', 'ai-seo-autofix'),
+                    __('Inline critical CSS and defer the rest.', 'ai-seo-autofix'),
+                    __('Delay third-party scripts.', 'ai-seo-autofix')
+                )
+            );
+        } else {
+            $this->resolve_issue_if_open('CWV_LCP_HIGH', $url);
+        }
+
+        if ($cls > 0.10) {
+            $ids[] = $this->upsert_cwv_issue(
+                'CWV_CLS_HIGH',
+                $url,
+                $cls > 0.25 ? 4 : 3,
+                $psi,
+                __('CLS is high. Set media dimensions and use stable containers to prevent layout shift.', 'ai-seo-autofix'),
+                array(
+                    __('Set width and height attributes on images and iframes.', 'ai-seo-autofix'),
+                    __('Reserve space for ads and embeds.', 'ai-seo-autofix'),
+                    __('Avoid dynamic inserts above the fold.', 'ai-seo-autofix')
+                )
+            );
+        } else {
+            $this->resolve_issue_if_open('CWV_CLS_HIGH', $url);
+        }
+
+        if ($inp_ms > 200) {
+            $ids[] = $this->upsert_cwv_issue(
+                'CWV_INP_HIGH',
+                $url,
+                $inp_ms > 500 ? 4 : 3,
+                $psi,
+                __('INP is slow. Reduce main-thread JavaScript and break up long tasks.', 'ai-seo-autofix'),
+                array(
+                    __('Delay third-party scripts until after interaction.', 'ai-seo-autofix'),
+                    __('Remove unused JavaScript.', 'ai-seo-autofix')
+                )
+            );
+        } else {
+            $this->resolve_issue_if_open('CWV_INP_HIGH', $url);
+        }
+
+        if ($score > 0 && $score < 90) {
+            $ids[] = $this->upsert_cwv_issue(
+                'CWV_SCORE_LOW',
+                $url,
+                $score < 50 ? 4 : 3,
+                $psi,
+                sprintf(__('Mobile performance score is %d. Improve LCP, CLS, and JavaScript before the page can pass Core Web Vitals.', 'ai-seo-autofix'), $score),
+                array(
+                    __('Compress the hero image and convert it to WebP.', 'ai-seo-autofix'),
+                    __('Defer render-blocking CSS and JavaScript.', 'ai-seo-autofix')
+                )
+            );
+        } elseif ($score >= 90) {
+            $this->resolve_issue_if_open('CWV_SCORE_LOW', $url);
+        }
+
+        return array_values(array_filter(array_map('intval', $ids)));
+    }
+
+    private function upsert_cwv_issue($issue_type, $url, $severity, $psi, $explanation, $fixes) {
+        $lcp_ms = isset($psi['lcp_ms']) ? (int) $psi['lcp_ms'] : 0;
+        $cls = isset($psi['cls']) ? (float) $psi['cls'] : 0.0;
+        $inp_ms = isset($psi['inp_ms']) ? (int) $psi['inp_ms'] : 0;
+        $score = isset($psi['score']) ? (int) $psi['score'] : 0;
+        $impact_score = $this->estimate_impact_score($severity, $issue_type, $url, 0, 0);
+        return (int) $this->db->upsert_open_issue(array(
+            'snapshot_id' => 0,
+            'issue_type' => $issue_type,
+            'severity' => $severity,
+            'url' => $url,
+            'evidence' => array(
+                'source' => 'pagespeed_insights',
+                'performance_score' => $score,
+                'lcp_ms' => $lcp_ms,
+                'cls' => $cls,
+                'inp_ms' => $inp_ms,
+                'field_data' => !empty($psi['field_data']),
+                'impact_score' => $impact_score,
+                'human_explanation' => $explanation,
+                'suggested_fixes' => $fixes
+            ),
+            'recommended_fix_type' => 'NO_ACTION',
+            'status' => 'new'
+        ));
     }
 
     public function run_sitemap_submit($force = false) {
@@ -4685,7 +4765,7 @@ class AISEO_Issue_Engine {
             'key' => $api_key
         ), 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed');
 
-        $response = wp_remote_get($endpoint, array('timeout' => 30));
+        $response = wp_remote_get($endpoint, array('timeout' => 25));
         if (is_wp_error($response)) {
             return array('ok' => false, 'error' => $response->get_error_message());
         }
@@ -4701,30 +4781,69 @@ class AISEO_Issue_Engine {
             return array('ok' => false, 'error' => $message);
         }
 
-        $metrics = array();
+        $metrics = $this->read_pagespeed_metrics($data);
+        return array(
+            'ok' => true,
+            'lcp_ms' => $metrics['lcp_ms'],
+            'cls' => $metrics['cls'],
+            'inp_ms' => $metrics['inp_ms'],
+            'score' => $metrics['score'],
+            'field_data' => $metrics['field_data'],
+            'raw' => $data
+        );
+    }
+
+    private function read_pagespeed_metrics($data) {
+        $data = is_array($data) ? $data : array();
+        $field = array();
+        $has_field = false;
         if (!empty($data['loadingExperience']['metrics']) && is_array($data['loadingExperience']['metrics'])) {
-            $metrics = $data['loadingExperience']['metrics'];
+            $field = $data['loadingExperience']['metrics'];
+            $has_field = true;
         } elseif (!empty($data['originLoadingExperience']['metrics']) && is_array($data['originLoadingExperience']['metrics'])) {
-            $metrics = $data['originLoadingExperience']['metrics'];
+            $field = $data['originLoadingExperience']['metrics'];
+            $has_field = true;
         }
 
-        $lcp_ms = 0;
-        $cls = 0.0;
-        if (!empty($metrics['LARGEST_CONTENTFUL_PAINT_MS']['percentile'])) {
-            $lcp_ms = (int) $metrics['LARGEST_CONTENTFUL_PAINT_MS']['percentile'];
+        $lcp_ms = !empty($field['LARGEST_CONTENTFUL_PAINT_MS']['percentile']) ? (int) $field['LARGEST_CONTENTFUL_PAINT_MS']['percentile'] : 0;
+        $cls_seen = isset($field['CUMULATIVE_LAYOUT_SHIFT_SCORE']['percentile']);
+        $cls = $cls_seen ? (float) $field['CUMULATIVE_LAYOUT_SHIFT_SCORE']['percentile'] : 0.0;
+        if ($cls > 1) {
+            $cls = $cls / 100;
         }
-        if (isset($metrics['CUMULATIVE_LAYOUT_SHIFT_SCORE']['percentile'])) {
-            $cls = (float) $metrics['CUMULATIVE_LAYOUT_SHIFT_SCORE']['percentile'];
-            if ($cls > 1) {
-                $cls = $cls / 100;
-            }
+        $inp_seen = isset($field['INTERACTION_TO_NEXT_PAINT']['percentile']) || isset($field['EXPERIMENTAL_INTERACTION_TO_NEXT_PAINT']['percentile']);
+        $inp_ms = 0;
+        if (!empty($field['INTERACTION_TO_NEXT_PAINT']['percentile'])) {
+            $inp_ms = (int) $field['INTERACTION_TO_NEXT_PAINT']['percentile'];
+        } elseif (!empty($field['EXPERIMENTAL_INTERACTION_TO_NEXT_PAINT']['percentile'])) {
+            $inp_ms = (int) $field['EXPERIMENTAL_INTERACTION_TO_NEXT_PAINT']['percentile'];
+        }
+
+        $audits = array();
+        if (!empty($data['lighthouseResult']['audits']) && is_array($data['lighthouseResult']['audits'])) {
+            $audits = $data['lighthouseResult']['audits'];
+        }
+        if ($lcp_ms <= 0 && isset($audits['largest-contentful-paint']['numericValue'])) {
+            $lcp_ms = (int) round((float) $audits['largest-contentful-paint']['numericValue']);
+        }
+        if (!$cls_seen && isset($audits['cumulative-layout-shift']['numericValue'])) {
+            $cls = (float) $audits['cumulative-layout-shift']['numericValue'];
+        }
+        if (!$inp_seen && isset($audits['interaction-to-next-paint']['numericValue'])) {
+            $inp_ms = (int) round((float) $audits['interaction-to-next-paint']['numericValue']);
+        }
+
+        $score = 0;
+        if (isset($data['lighthouseResult']['categories']['performance']['score'])) {
+            $score = (int) round(((float) $data['lighthouseResult']['categories']['performance']['score']) * 100);
         }
 
         return array(
-            'ok' => true,
             'lcp_ms' => $lcp_ms,
             'cls' => $cls,
-            'raw' => $data
+            'inp_ms' => $inp_ms,
+            'score' => $score,
+            'field_data' => $has_field
         );
     }
 
@@ -4735,7 +4854,7 @@ class AISEO_Issue_Engine {
             $base = 'https://auth.mudassar.net';
         }
         $response = wp_remote_post($base . '/psi', array(
-            'timeout' => 40,
+            'timeout' => 25,
             'headers' => array(
                 'Content-Type' => 'application/json',
                 'Accept' => 'application/json'
@@ -4759,10 +4878,23 @@ class AISEO_Issue_Engine {
             'loadingExperience' => isset($data['loadingExperience']) && is_array($data['loadingExperience']) ? $data['loadingExperience'] : array(),
             'originLoadingExperience' => isset($data['originLoadingExperience']) && is_array($data['originLoadingExperience']) ? $data['originLoadingExperience'] : array()
         );
+        $metrics = $this->read_pagespeed_metrics($raw);
+        if ($metrics['lcp_ms'] <= 0 && isset($data['lcp_ms'])) {
+            $metrics['lcp_ms'] = (int) $data['lcp_ms'];
+        }
+        if ($metrics['cls'] <= 0 && isset($data['cls'])) {
+            $metrics['cls'] = (float) $data['cls'];
+        }
+        if ($metrics['score'] <= 0 && isset($data['score'])) {
+            $metrics['score'] = (int) $data['score'];
+        }
         return array(
             'ok' => true,
-            'lcp_ms' => isset($data['lcp_ms']) ? (int) $data['lcp_ms'] : 0,
-            'cls' => isset($data['cls']) ? (float) $data['cls'] : 0.0,
+            'lcp_ms' => $metrics['lcp_ms'],
+            'cls' => $metrics['cls'],
+            'inp_ms' => $metrics['inp_ms'],
+            'score' => $metrics['score'],
+            'field_data' => $metrics['field_data'],
             'raw' => $raw
         );
     }

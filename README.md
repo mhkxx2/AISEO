@@ -50,7 +50,7 @@ The token can list issues, run scans, generate content, apply fixes, and roll th
 | `list_issues` | Open issues, with status, type, and limit filters |
 | `get_issue` | One issue, including evidence and saved AI analysis |
 | `list_fixes` | Recent fix-log rows |
-| `run_scan` | `daily`, `growth`, `robots`, `schema`, `meta`, `performance`, `cwv`, or `sitemap` |
+| `run_scan` | `daily`, `growth`, `robots`, `schema`, `meta`, `performance`, `cwv`, `speed`, or `sitemap`. `performance` is Search Console traffic decay (`CONTENT_DECAY`). `cwv` and `speed` test one page and return the PageSpeed score plus `CWV_LCP_HIGH`, `CWV_CLS_HIGH`, `CWV_INP_HIGH`, or `CWV_SCORE_LOW` issue ids. `list_issues` with `issue_type` `CWV` or `speed` returns those rows. |
 | `analyze_issue` | Generate a fix and save it. Does not change the live page |
 | `generate_content` | Write text with the provider selected in Settings |
 | `generate_gap_section` | Write a content-gap section. Set `apply` to insert it |

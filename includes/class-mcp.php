@@ -135,9 +135,9 @@ class AISEO_MCP {
     private function tools() {
         return array(
             $this->tool('site_status', 'Read this site, Search Console connection, AI provider, and open issue counts. Secrets are not included.', array()),
-            $this->tool('list_issues', 'List open SEO issues. Filter by status or issue type.', array(
+            $this->tool('list_issues', 'List open SEO issues. Filter by status or issue type. CWV, speed, and pagespeed return Core Web Vitals issues. performance returns those plus Search Console content-decay issues.', array(
                 'status' => array('type' => 'string', 'description' => 'new, open, pending, resolved, or all. Default open.'),
-                'issue_type' => array('type' => 'string', 'description' => 'Optional issue type, such as OPPORTUNITY_LOW_CTR.'),
+                'issue_type' => array('type' => 'string', 'description' => 'Exact type, or CWV, speed, pagespeed, or performance.'),
                 'limit' => array('type' => 'integer', 'description' => 'Maximum rows, 1 to 100. Default 30.')
             )),
             $this->tool('get_issue', 'Read one issue, including evidence and any saved AI analysis.', array(
@@ -146,8 +146,9 @@ class AISEO_MCP {
             $this->tool('list_fixes', 'List recent fix log rows, including applied and pending fixes.', array(
                 'limit' => array('type' => 'integer', 'description' => 'Maximum rows, 1 to 100. Default 30.')
             )),
-            $this->tool('run_scan', 'Run a plugin scan. scan is daily, growth, robots, schema, meta, performance, cwv, or sitemap.', array(
-                'scan' => array('type' => 'string', 'description' => 'daily, growth, robots, schema, meta, performance, cwv, or sitemap.')
+            $this->tool('run_scan', 'Run a plugin scan. performance is Search Console traffic decay, not page speed. cwv and speed test one URL and return the PageSpeed score plus any CWV issue ids.', array(
+                'scan' => array('type' => 'string', 'description' => 'daily, growth, robots, schema, meta, performance, cwv, speed, or sitemap.'),
+                'url' => array('type' => 'string', 'description' => 'Optional page URL for a cwv or speed scan. Defaults to the homepage.')
             ), array('scan')),
             $this->tool('analyze_issue', 'Generate an AI fix for one issue and save it on the issue. Does not change the live page.', array(
                 'issue_id' => array('type' => 'integer', 'description' => 'Issue ID.')
@@ -264,16 +265,28 @@ class AISEO_MCP {
         $limit = max(1, min(100, $limit));
         $status = isset($arguments['status']) ? strtolower(trim((string) $arguments['status'])) : 'open';
         $type = isset($arguments['issue_type']) ? strtoupper(trim((string) $arguments['issue_type'])) : '';
-        $rows = method_exists($this->plugin->db, 'get_open_issues') && $status !== 'all'
-            ? $this->plugin->db->get_open_issues(300)
-            : $this->plugin->db->get_recent_issues(300);
+        $types = $this->issue_type_filter($type);
+        if (!empty($types) && method_exists($this->plugin->db, 'get_issues_filtered')) {
+            if ($status === 'all') {
+                $statuses = array('new', 'open', 'pending', 'resolved');
+            } elseif ($status === 'open') {
+                $statuses = array('new', 'open', 'pending');
+            } else {
+                $statuses = array($status);
+            }
+            $rows = $this->plugin->db->get_issues_filtered($statuses, $types, $limit);
+        } else {
+            $rows = method_exists($this->plugin->db, 'get_open_issues') && $status !== 'all'
+                ? $this->plugin->db->get_open_issues(300)
+                : $this->plugin->db->get_recent_issues(300);
+        }
         $items = array();
         foreach ((array) $rows as $row) {
             $issue = $this->public_issue($row, false);
-            if ($status !== 'all' && $status !== 'open' && $issue['status'] !== $status) {
+            if (empty($types) && $status !== 'all' && $status !== 'open' && $issue['status'] !== $status) {
                 continue;
             }
-            if ($type !== '' && strtoupper($issue['issue_type']) !== $type) {
+            if ($type !== '' && !$this->issue_type_matches($issue['issue_type'], $type)) {
                 continue;
             }
             $items[] = $issue;
@@ -321,8 +334,9 @@ class AISEO_MCP {
             return array('ok' => false, 'data' => array('error' => 'Issue engine is not available'));
         }
         if (function_exists('set_time_limit')) {
-            @set_time_limit(120);
+            @set_time_limit(in_array($scan, array('cwv', 'speed', 'pagespeed'), true) ? 50 : 120);
         }
+        $url = isset($arguments['url']) ? esc_url_raw((string) $arguments['url']) : '';
         switch ($scan) {
             case 'daily':
                 $engine->run_daily_pipeline();
@@ -343,13 +357,15 @@ class AISEO_MCP {
                 $result = $engine->run_performance_issue_detection(28);
                 break;
             case 'cwv':
-                $result = $engine->run_cwv_detection();
+            case 'speed':
+            case 'pagespeed':
+                $result = $engine->run_cwv_detection($url, 1);
                 break;
             case 'sitemap':
                 $result = $engine->run_sitemap_submit(true);
                 break;
             default:
-                return array('ok' => false, 'data' => array('error' => 'Unknown scan. Use daily, growth, robots, schema, meta, performance, cwv, or sitemap.'));
+                return array('ok' => false, 'data' => array('error' => 'Unknown scan. Use daily, growth, robots, schema, meta, performance, cwv, speed, or sitemap.'));
         }
         if (!is_array($result)) {
             $result = array('ok' => true);
@@ -650,6 +666,10 @@ class AISEO_MCP {
             'impressions_28d' => isset($evidence['impressions_28d']) ? $evidence['impressions_28d'] : null,
             'ctr' => isset($evidence['ctr']) ? $evidence['ctr'] : null,
             'avg_position' => isset($evidence['avg_position']) ? $evidence['avg_position'] : null,
+            'performance_score' => isset($evidence['performance_score']) ? $evidence['performance_score'] : null,
+            'lcp_ms' => isset($evidence['lcp_ms']) ? $evidence['lcp_ms'] : null,
+            'cls' => isset($evidence['cls']) ? $evidence['cls'] : null,
+            'inp_ms' => isset($evidence['inp_ms']) ? $evidence['inp_ms'] : null,
             'human_explanation' => isset($evidence['human_explanation']) ? (string) $evidence['human_explanation'] : ''
         );
         $item = array(
@@ -665,6 +685,38 @@ class AISEO_MCP {
             $item['evidence'] = $evidence;
         }
         return $item;
+    }
+
+    private function issue_type_filter($type) {
+        $type = strtoupper(trim((string) $type));
+        if ($type === '') {
+            return array();
+        }
+        if (in_array($type, array('CWV', 'SPEED', 'PAGESPEED', 'PAGE_SPEED', 'CORE_WEB_VITALS'), true)) {
+            return array('CWV_%');
+        }
+        if ($type === 'PERFORMANCE') {
+            return array('CWV_%', 'CONTENT_DECAY');
+        }
+        if (substr($type, -1) === '*') {
+            return array(rtrim($type, '*') . '_%');
+        }
+        return array($type);
+    }
+
+    private function issue_type_matches($issue_type, $filter) {
+        $issue_type = strtoupper(trim((string) $issue_type));
+        $filter = strtoupper(trim((string) $filter));
+        if ($filter === '' || $issue_type === $filter) {
+            return true;
+        }
+        if (in_array($filter, array('CWV', 'SPEED', 'PAGESPEED', 'PAGE_SPEED', 'CORE_WEB_VITALS'), true)) {
+            return strpos($issue_type, 'CWV_') === 0;
+        }
+        if ($filter === 'PERFORMANCE') {
+            return strpos($issue_type, 'CWV_') === 0 || $issue_type === 'CONTENT_DECAY';
+        }
+        return strpos($issue_type, $filter . '_') === 0;
     }
 
     private function authorize($request) {
