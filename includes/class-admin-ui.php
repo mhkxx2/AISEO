@@ -1592,6 +1592,12 @@ class AISEO_Admin_UI {
         $llm_provider = isset($settings['llm_provider']) ? $settings['llm_provider'] : 'openai';
         $openai_api_key = isset($settings['openai_api_key']) ? $settings['openai_api_key'] : '';
         $gemini_api_key = isset($settings['gemini_api_key']) ? $settings['gemini_api_key'] : '';
+        $opencode_api_key = isset($settings['opencode_api_key']) ? $settings['opencode_api_key'] : '';
+        $opencode_model = isset($settings['opencode_model']) ? $settings['opencode_model'] : '';
+        $opencode_plan = isset($settings['opencode_plan']) ? $settings['opencode_plan'] : 'go';
+        if (!in_array($opencode_plan, array('go', 'payg'), true)) {
+            $opencode_plan = 'go';
+        }
         $ai_auto_apply = isset($settings['ai_auto_apply']) ? $settings['ai_auto_apply'] : (isset($settings['llm_root_power']) ? $settings['llm_root_power'] : '0');
         $allow_override_yoast_meta = isset($settings['allow_override_existing_yoast_meta']) ? $settings['allow_override_existing_yoast_meta'] : '0';
         if (isset($settings['allow_external_requests'])) {
@@ -1605,9 +1611,18 @@ class AISEO_Admin_UI {
         echo '<tr><th scope="row">' . esc_html__('Provider', 'ai-seo-autofix') . '</th><td><select name="llm_provider">';
         echo '<option value="openai" ' . selected('openai', $llm_provider, false) . '>' . esc_html__('OpenAI', 'ai-seo-autofix') . '</option>';
         echo '<option value="gemini" ' . selected('gemini', $llm_provider, false) . '>' . esc_html__('Gemini', 'ai-seo-autofix') . '</option>';
+        echo '<option value="opencode" ' . selected('opencode', $llm_provider, false) . '>' . esc_html__('OpenCode', 'ai-seo-autofix') . '</option>';
         echo '</select></td></tr>';
         echo '<tr><th scope="row">' . esc_html__('OpenAI API Key', 'ai-seo-autofix') . '</th><td><input type="text" name="openai_api_key" class="regular-text" value="' . esc_attr($openai_api_key) . '"></td></tr>';
         echo '<tr><th scope="row">' . esc_html__('Gemini API Key', 'ai-seo-autofix') . '</th><td><input type="text" name="gemini_api_key" class="regular-text" value="' . esc_attr($gemini_api_key) . '"></td></tr>';
+        echo '<tr><th scope="row">' . esc_html__('OpenCode plan', 'ai-seo-autofix') . '</th><td><select name="opencode_plan">';
+        echo '<option value="go" ' . selected('go', $opencode_plan, false) . '>' . esc_html__('Go, Go Plus, or Go Teams', 'ai-seo-autofix') . '</option>';
+        echo '<option value="payg" ' . selected('payg', $opencode_plan, false) . '>' . esc_html__('Pay as you go (Console credits)', 'ai-seo-autofix') . '</option>';
+        echo '</select></td></tr>';
+        echo '<tr><th scope="row">' . esc_html__('OpenCode API Key', 'ai-seo-autofix') . '</th><td><input type="text" name="opencode_api_key" class="regular-text" value="' . esc_attr($opencode_api_key) . '" autocomplete="off">';
+        echo '<p class="description">' . esc_html__('In the OpenCode Console, open Account, then Personal API keys, and create a key. Paste the key that starts with oc_sk_.', 'ai-seo-autofix') . '</p></td></tr>';
+        echo '<tr><th scope="row">' . esc_html__('OpenCode model ID', 'ai-seo-autofix') . '</th><td><input type="text" name="opencode_model" class="regular-text" value="' . esc_attr($opencode_model) . '" placeholder="kimi-k3">';
+        echo '<p class="description">' . esc_html__('Copy the model ID from the OpenCode Console model list. Open Go or Models, find the model, and copy only the ID, such as kimi-k3 or glm-5.3. Leave off any opencode-go/ prefix. Free chat models work only inside the OpenCode app and are rejected here.', 'ai-seo-autofix') . '</p></td></tr>';
         echo '<tr><th scope="row">' . esc_html__('AI Auto-Apply', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="ai_auto_apply" value="1" ' . checked('1', $ai_auto_apply, false) . '> ' . esc_html__('Enable (default off: approval first)', 'ai-seo-autofix') . '</label></td></tr>';
         echo '<tr><th scope="row">' . esc_html__('Override Existing Yoast Meta', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="allow_override_existing_yoast_meta" value="1" ' . checked('1', $allow_override_yoast_meta, false) . '> ' . esc_html__('Allow AI to replace already-set Yoast title/meta description', 'ai-seo-autofix') . '</label></td></tr>';
         echo '</table>';
@@ -1618,7 +1633,7 @@ class AISEO_Admin_UI {
         echo '<h2>' . esc_html__('Data & Privacy', 'ai-seo-autofix') . '</h2>';
         echo '<table class="form-table aiseo-form-table">';
         echo '<tr><th scope="row">' . esc_html__('Plugin updates', 'ai-seo-autofix') . '</th><td>' . esc_html__('New versions install automatically from GitHub. Turn this off from Plugins, next to AI SEO AutoFix, with Disable auto-updates.', 'ai-seo-autofix') . '</td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Allow External API Calls', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="allow_external_requests" value="1" ' . checked('1', $allow_external_requests, false) . '> ' . esc_html__('Enable Google Search Console, PageSpeed Insights, and OpenAI/Gemini requests', 'ai-seo-autofix') . '</label>';
+        echo '<tr><th scope="row">' . esc_html__('Allow External API Calls', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="allow_external_requests" value="1" ' . checked('1', $allow_external_requests, false) . '> ' . esc_html__('Enable Google Search Console, PageSpeed Insights, and AI provider requests', 'ai-seo-autofix') . '</label>';
         echo '<p class="description">' . esc_html__('Required to fetch GSC data, run AI analysis, and perform PSI checks.', 'ai-seo-autofix') . '</p></td></tr>';
         echo '<tr><th scope="row">' . esc_html__('Delete Data on Uninstall', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="delete_data_on_uninstall" value="1" ' . checked('1', $delete_data_on_uninstall, false) . '> ' . esc_html__('Remove plugin tables, options, and transients when uninstalling', 'ai-seo-autofix') . '</label></td></tr>';
         echo '</table>';
@@ -2405,9 +2420,15 @@ class AISEO_Admin_UI {
 
         $settings['gsc_primary_property'] = isset($_POST['gsc_primary_property']) ? sanitize_text_field($_POST['gsc_primary_property']) : '';
 
-        $settings['llm_provider'] = isset($_POST['llm_provider']) && $_POST['llm_provider'] === 'gemini' ? 'gemini' : 'openai';
+        $posted_provider = isset($_POST['llm_provider']) ? sanitize_key(wp_unslash($_POST['llm_provider'])) : 'openai';
+        $settings['llm_provider'] = in_array($posted_provider, array('openai', 'gemini', 'opencode'), true) ? $posted_provider : 'openai';
         $settings['openai_api_key'] = isset($_POST['openai_api_key']) ? sanitize_text_field(wp_unslash($_POST['openai_api_key'])) : '';
         $settings['gemini_api_key'] = isset($_POST['gemini_api_key']) ? sanitize_text_field(wp_unslash($_POST['gemini_api_key'])) : '';
+        $settings['opencode_api_key'] = isset($_POST['opencode_api_key']) ? sanitize_text_field(wp_unslash($_POST['opencode_api_key'])) : '';
+        $settings['opencode_model'] = isset($_POST['opencode_model']) ? sanitize_text_field(wp_unslash($_POST['opencode_model'])) : '';
+        $settings['opencode_model'] = trim(preg_replace('#^opencode-go/#i', '', $settings['opencode_model']));
+        $posted_plan = isset($_POST['opencode_plan']) ? sanitize_key(wp_unslash($_POST['opencode_plan'])) : 'go';
+        $settings['opencode_plan'] = $posted_plan === 'payg' ? 'payg' : 'go';
         $settings['ai_auto_apply'] = isset($_POST['ai_auto_apply']) ? '1' : '0';
         $settings['llm_root_power'] = $settings['ai_auto_apply'];
         $settings['allow_override_existing_yoast_meta'] = isset($_POST['allow_override_existing_yoast_meta']) ? '1' : '0';

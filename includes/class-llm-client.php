@@ -33,7 +33,7 @@ class AISEO_LLM_Client {
         if ($provider === '') {
             return array(
                 'ok' => false,
-                'error' => __('Missing AI API key. Add OpenAI or Gemini API key in AI SEO AutoFix settings.', 'ai-seo-autofix'),
+                'error' => __('Missing AI API key. Add an OpenAI, Gemini, or OpenCode API key in AI SEO AutoFix settings.', 'ai-seo-autofix'),
                 'provider' => $preferred_provider
             );
         }
@@ -45,6 +45,9 @@ class AISEO_LLM_Client {
 
         if ($provider === 'gemini') {
             return $this->call_gemini($prompt, $call_options);
+        }
+        if ($provider === 'opencode') {
+            return $this->call_opencode($prompt, $call_options);
         }
         return $this->call_openai($prompt, $call_options);
     }
@@ -320,6 +323,59 @@ class AISEO_LLM_Client {
         }
 
         return array('ok' => true, 'provider' => 'openai', 'model' => $model, 'text' => $text, 'raw' => $result['data']);
+    }
+
+    private function call_opencode($prompt, $options) {
+        $api_key = trim((string) $this->get_setting('opencode_api_key', ''));
+        if ($api_key === '') {
+            return array('ok' => false, 'error' => __('Missing OpenCode API key', 'ai-seo-autofix'), 'provider' => 'opencode');
+        }
+
+        $model = trim((string) $this->get_setting('opencode_model', ''));
+        if (isset($options['model']) && trim((string) $options['model']) !== '') {
+            $model = trim((string) $options['model']);
+        }
+        $model = trim(preg_replace('#^opencode-go/#i', '', $model));
+        if ($model === '') {
+            return array('ok' => false, 'error' => __('Missing OpenCode model ID. Copy it from the OpenCode Console model list and paste it in AI Settings.', 'ai-seo-autofix'), 'provider' => 'opencode');
+        }
+
+        $plan = strtolower(trim((string) $this->get_setting('opencode_plan', 'go')));
+        $base = $plan === 'payg' ? 'https://opencode.ai/inference' : 'https://opencode.ai/inference/go';
+        $endpoint = $base . '/openai/v1/chat/completions';
+        $temperature = $this->get_numeric_option($options, 'temperature', 0.2, 0, 2, 0.2);
+        $max_output_tokens = (int) $this->get_numeric_option($options, 'max_output_tokens', 256, 1, 100000, 256);
+        $timeout = (int) $this->get_numeric_option($options, 'timeout', 45, 5, 120, 45);
+        $session = 'aiseo-' . substr(md5((string) home_url('/')), 0, 20);
+
+        $payload = array(
+            'model' => $model,
+            'messages' => array(
+                array(
+                    'role' => 'user',
+                    'content' => $prompt
+                )
+            ),
+            'temperature' => $temperature,
+            'max_tokens' => $max_output_tokens
+        );
+
+        $result = $this->post_json($endpoint, $payload, array(
+            'Authorization' => 'Bearer ' . $api_key,
+            'x-opencode-session' => $session
+        ), $timeout);
+
+        if (!$result['ok']) {
+            $message = $this->extract_error_message($result);
+            return array('ok' => false, 'error' => $message, 'provider' => 'opencode', 'model' => $model, 'http_code' => $result['code']);
+        }
+
+        $text = $this->extract_openai_text($result['data']);
+        if ($text === '') {
+            return array('ok' => false, 'error' => __('OpenCode response did not contain text output', 'ai-seo-autofix'), 'provider' => 'opencode', 'model' => $model, 'http_code' => $result['code'], 'raw' => $result['data']);
+        }
+
+        return array('ok' => true, 'provider' => 'opencode', 'model' => $model, 'text' => $text, 'raw' => $result['data']);
     }
 
     private function call_gemini($prompt, $options) {
@@ -656,7 +712,7 @@ class AISEO_LLM_Client {
 
     private function normalize_provider($provider) {
         $provider = strtolower(trim((string) $provider));
-        if ($provider !== 'gemini') {
+        if (!in_array($provider, array('openai', 'gemini', 'opencode'), true)) {
             $provider = 'openai';
         }
         return $provider;
@@ -666,6 +722,9 @@ class AISEO_LLM_Client {
         $provider = $this->normalize_provider($provider);
         if ($this->provider_has_api_key($provider)) {
             return $provider;
+        }
+        if ($provider === 'opencode') {
+            return '';
         }
 
         $fallback = ($provider === 'gemini') ? 'openai' : 'gemini';
@@ -680,6 +739,9 @@ class AISEO_LLM_Client {
         $provider = $this->normalize_provider($provider);
         if ($provider === 'gemini') {
             return trim((string) $this->get_setting('gemini_api_key', '')) !== '';
+        }
+        if ($provider === 'opencode') {
+            return trim((string) $this->get_setting('opencode_api_key', '')) !== '';
         }
         return trim((string) $this->get_setting('openai_api_key', '')) !== '';
     }

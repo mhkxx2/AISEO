@@ -6252,6 +6252,7 @@ class AISEO_Issue_Engine {
         }
         $openai_key = isset($settings['openai_api_key']) ? trim((string) $settings['openai_api_key']) : '';
         $gemini_key = isset($settings['gemini_api_key']) ? trim((string) $settings['gemini_api_key']) : '';
-        return ($openai_key !== '' || $gemini_key !== '');
+        $opencode_key = isset($settings['opencode_api_key']) ? trim((string) $settings['opencode_api_key']) : '';
+        return ($openai_key !== '' || $gemini_key !== '' || $opencode_key !== '');
     }
 }
