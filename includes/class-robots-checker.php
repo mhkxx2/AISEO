@@ -16,7 +16,7 @@ class AISEO_Robots_Checker {
         $code = (int) wp_remote_retrieve_response_code($resp);
         $body = (string) wp_remote_retrieve_body($resp);
         if ($code < 200 || $code >= 400) {
-            return array('ok' => false, 'error' => sprintf(__('Robots.txt fetch failed (HTTP %d).', 'ai-seo-autofix'), $code), 'http_code' => $code);
+            return array('ok' => false, 'error' => sprintf(/* translators: %d: number */ __('Robots.txt fetch failed (HTTP %d).', 'ai-seo-autofix'), $code), 'http_code' => $code);
         }
 
         return array(

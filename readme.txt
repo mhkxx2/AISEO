@@ -2,10 +2,10 @@
 Contributors: mhkxx2
 Donate link: https://mudassar.net/
 Tags: seo, search console, yoast, schema, redirects
-Requires at least: 6.0
-Tested up to: 6.8
+Requires at least: 6.2
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.1.30
+Stable tag: 0.1.31
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -61,6 +61,9 @@ They go through `https://auth.mudassar.net` after you enable external API calls.
 
 == Changelog ==
 
+= 0.1.31 =
+* Tested up to WordPress 7.1. Translator notes and database queries updated for the plugin directory check.
+
 = 0.1.30 =
 * Applied fixes leave the open issues list immediately. Rollback opens the issue again.
 
@@ -71,6 +74,9 @@ They go through `https://auth.mudassar.net` after you enable external API calls.
 * WooCommerce products, shop pages, and categories get product copy. Blog posts stay articles.
 
 == Upgrade Notice ==
+
+= 0.1.31 =
+Directory check fixes. Requires WordPress 6.2 or newer.
 
 = 0.1.30 =
 Applied fixes are marked resolved as soon as they succeed.

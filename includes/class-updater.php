@@ -149,7 +149,7 @@ class AISEO_GitHub_Updater {
         }
         $url = wp_nonce_url(admin_url('admin-post.php?action=aiseo_install_update'), 'aiseo_install_update');
         echo '<div class="notice notice-warning"><p>';
-        echo esc_html(sprintf(__('AI SEO AutoFix %1$s is available. You are running %2$s.', 'ai-seo-autofix'), $offer->new_version, defined('AISEO_AUTOFIX_VERSION') ? AISEO_AUTOFIX_VERSION : ''));
+        echo esc_html(sprintf(/* translators: %1$s: text, %2$s: text */ __('AI SEO AutoFix %1$s is available. You are running %2$s.', 'ai-seo-autofix'), $offer->new_version, defined('AISEO_AUTOFIX_VERSION') ? AISEO_AUTOFIX_VERSION : ''));
         echo ' <a href="' . esc_url($url) . '">' . esc_html__('Update now', 'ai-seo-autofix') . '</a>';
         echo '</p></div>';
     }
@@ -168,7 +168,7 @@ class AISEO_GitHub_Updater {
         }
         $url = wp_nonce_url(admin_url('admin-post.php?action=aiseo_install_update'), 'aiseo_install_update');
         echo '<tr class="plugin-update-tr active"><td colspan="4" class="plugin-update colspanchange"><div class="update-message notice inline notice-warning notice-alt"><p>';
-        echo esc_html(sprintf(__('AI SEO AutoFix %s is available.', 'ai-seo-autofix'), $offer->new_version));
+        echo esc_html(sprintf(/* translators: %s: text */ __('AI SEO AutoFix %s is available.', 'ai-seo-autofix'), $offer->new_version));
         echo ' <a href="' . esc_url($url) . '">' . esc_html__('Update now', 'ai-seo-autofix') . '</a>';
         echo '</p></div></td></tr>';
     }

@@ -298,7 +298,7 @@ class AISEO_Issue_Engine {
         }
 
         if ($feed_hits > 0) {
-            $feed_alert = sprintf(__('Feed bloat detected: %d feed URLs appear in "Crawled - currently not indexed". Consider noindexing feeds or redirecting to parent content.', 'ai-seo-autofix'), (int) $feed_hits);
+            $feed_alert = sprintf(/* translators: %d: number */ __('Feed bloat detected: %d feed URLs appear in "Crawled - currently not indexed". Consider noindexing feeds or redirecting to parent content.', 'ai-seo-autofix'), (int) $feed_hits);
             set_transient('aiseo_feed_alert', array('ok' => false, 'message' => $feed_alert, 'count' => $feed_hits), 6 * HOUR_IN_SECONDS);
         } else {
             delete_transient('aiseo_feed_alert');
@@ -339,7 +339,7 @@ class AISEO_Issue_Engine {
             $line = isset($rule['line']) ? (int) $rule['line'] : 0;
             $raw = isset($rule['raw']) ? (string) $rule['raw'] : '';
             $alert_msg = $line > 0
-                ? sprintf(__('High priority: robots.txt contains Disallow: / on line %d.', 'ai-seo-autofix'), $line)
+                ? sprintf(/* translators: %d: number */ __('High priority: robots.txt contains Disallow: / on line %d.', 'ai-seo-autofix'), $line)
                 : __('High priority: robots.txt contains Disallow: /.', 'ai-seo-autofix');
             set_transient('aiseo_robots_alert', array('ok' => false, 'message' => $alert_msg, 'rule' => $raw), 6 * HOUR_IN_SECONDS);
         } else {
@@ -378,12 +378,12 @@ class AISEO_Issue_Engine {
             }
 
             $match_line = $line > 0
-                ? sprintf(__('Line %1$d: %2$s', 'ai-seo-autofix'), $line, $rule_raw)
+                ? sprintf(/* translators: %1$d: number, %2$s: text */ __('Line %1$d: %2$s', 'ai-seo-autofix'), $line, $rule_raw)
                 : $rule_raw;
 
             $suggestion = $line > 0
-                ? sprintf(__('If this URL should be crawlable, add an Allow rule for %1$s or remove the Disallow rule on line %2$d in robots.txt (Yoast SEO > Tools > File editor).', 'ai-seo-autofix'), $rule_value !== '' ? $rule_value : $match['path'], $line)
-                : sprintf(__('If this URL should be crawlable, add an Allow rule for %1$s or remove the matching Disallow rule in robots.txt (Yoast SEO > Tools > File editor).', 'ai-seo-autofix'), $rule_value !== '' ? $rule_value : $match['path']);
+                ? sprintf(/* translators: %1$s: text, %2$d: number */ __('If this URL should be crawlable, add an Allow rule for %1$s or remove the Disallow rule on line %2$d in robots.txt (Yoast SEO > Tools > File editor).', 'ai-seo-autofix'), $rule_value !== '' ? $rule_value : $match['path'], $line)
+                : sprintf(/* translators: %1$s: text */ __('If this URL should be crawlable, add an Allow rule for %1$s or remove the matching Disallow rule in robots.txt (Yoast SEO > Tools > File editor).', 'ai-seo-autofix'), $rule_value !== '' ? $rule_value : $match['path']);
 
             $severity = ($rule_value === '/' || $rule_value === '/*') ? 5 : 4;
             $impact_score = $this->estimate_impact_score($severity, 'ROBOTS_TXT_BLOCKED', $blocked_url, 0, 0);
@@ -1275,11 +1275,11 @@ class AISEO_Issue_Engine {
             if (!$found && $impressions > 50 && !isset($found_types['MISSING_CONTENT_GAP'])) {
                 $surface = AISEO_Utils::page_surface($post_id, $url);
                 if ($surface === 'product') {
-                    $gap_recommendation = sprintf(__('Add "%s" to the product short description or a spec line. Do not add a blog heading.', 'ai-seo-autofix'), $keyword);
+                    $gap_recommendation = sprintf(/* translators: %s: text */ __('Add "%s" to the product short description or a spec line. Do not add a blog heading.', 'ai-seo-autofix'), $keyword);
                 } elseif (AISEO_Utils::is_commerce_surface($surface)) {
-                    $gap_recommendation = sprintf(__('Add "%s" to the collection description in one short shopping paragraph. Do not add a blog heading.', 'ai-seo-autofix'), $keyword);
+                    $gap_recommendation = sprintf(/* translators: %s: text */ __('Add "%s" to the collection description in one short shopping paragraph. Do not add a blog heading.', 'ai-seo-autofix'), $keyword);
                 } else {
-                    $gap_recommendation = sprintf(__('Add a paragraph about "%s" and include it in an H2 heading.', 'ai-seo-autofix'), $keyword);
+                    $gap_recommendation = sprintf(/* translators: %s: text */ __('Add a paragraph about "%s" and include it in an H2 heading.', 'ai-seo-autofix'), $keyword);
                 }
                 $issues[] = array(
                     'type' => 'MISSING_CONTENT_GAP',
@@ -1386,12 +1386,12 @@ class AISEO_Issue_Engine {
             $surface = AISEO_Utils::page_surface($post_id, $url);
             if (AISEO_Utils::is_commerce_surface($surface)) {
                 $recommendation = $in_title
-                    ? sprintf(__('"%s" is on page 1 with a weak click rate. Rewrite the title and meta as a product offer: what is sold, the price or delivery, and a buy action.', 'ai-seo-autofix'), $keyword)
-                    : sprintf(__('High impressions but low CTR for "%s". Put the product query in the title and write a meta description that sells this page.', 'ai-seo-autofix'), $keyword);
+                    ? sprintf(/* translators: %s: text */ __('"%s" is on page 1 with a weak click rate. Rewrite the title and meta as a product offer: what is sold, the price or delivery, and a buy action.', 'ai-seo-autofix'), $keyword)
+                    : sprintf(/* translators: %s: text */ __('High impressions but low CTR for "%s". Put the product query in the title and write a meta description that sells this page.', 'ai-seo-autofix'), $keyword);
             } else {
                 $recommendation = $in_title
-                    ? sprintf(__('"%s" is on page 1 with a weak click rate. Rewrite the title and meta description so the result is more specific and clickable.', 'ai-seo-autofix'), $keyword)
-                    : sprintf(__('High impressions but low CTR for "%s". Add the query to the title and write a clearer meta description.', 'ai-seo-autofix'), $keyword);
+                    ? sprintf(/* translators: %s: text */ __('"%s" is on page 1 with a weak click rate. Rewrite the title and meta description so the result is more specific and clickable.', 'ai-seo-autofix'), $keyword)
+                    : sprintf(/* translators: %s: text */ __('High impressions but low CTR for "%s". Add the query to the title and write a clearer meta description.', 'ai-seo-autofix'), $keyword);
             }
 
             $issues[] = array(
@@ -1549,38 +1549,38 @@ class AISEO_Issue_Engine {
         $commerce = AISEO_Utils::is_commerce_surface($surface);
         if ($kind === 'title') {
             if ($surface === 'product') {
-                return sprintf(__('"%s" is missing from the product title. Put the product query near the start, with price, delivery, or warranty.', 'ai-seo-autofix'), $keyword);
+                return sprintf(/* translators: %s: text */ __('"%s" is missing from the product title. Put the product query near the start, with price, delivery, or warranty.', 'ai-seo-autofix'), $keyword);
             }
             if ($commerce) {
-                return sprintf(__('"%s" is missing from the shop title. Put the product range near the start.', 'ai-seo-autofix'), $keyword);
+                return sprintf(/* translators: %s: text */ __('"%s" is missing from the shop title. Put the product range near the start.', 'ai-seo-autofix'), $keyword);
             }
-            return sprintf(__('Keyword "%s" missing from title. Add it near the beginning.', 'ai-seo-autofix'), $keyword);
+            return sprintf(/* translators: %s: text */ __('Keyword "%s" missing from title. Add it near the beginning.', 'ai-seo-autofix'), $keyword);
         }
         if ($kind === 'intro') {
             if ($surface === 'product') {
-                return sprintf(__('"%s" is missing from the product short description. Add it in the first sentence, with a buy or delivery detail.', 'ai-seo-autofix'), $keyword);
+                return sprintf(/* translators: %s: text */ __('"%s" is missing from the product short description. Add it in the first sentence, with a buy or delivery detail.', 'ai-seo-autofix'), $keyword);
             }
             if ($commerce) {
-                return sprintf(__('"%s" is missing from the collection description. Add it in the first sentence of what this shop sells.', 'ai-seo-autofix'), $keyword);
+                return sprintf(/* translators: %s: text */ __('"%s" is missing from the collection description. Add it in the first sentence of what this shop sells.', 'ai-seo-autofix'), $keyword);
             }
-            return sprintf(__('Keyword "%s" missing in the intro. Add it in the first sentence.', 'ai-seo-autofix'), $keyword);
+            return sprintf(/* translators: %s: text */ __('Keyword "%s" missing in the intro. Add it in the first sentence.', 'ai-seo-autofix'), $keyword);
         }
         if ($kind === 'depth') {
             if ($surface === 'product') {
-                return sprintf(__('Add a short product answer for "%s" covering specs, delivery, or warranty. Do not add a blog section.', 'ai-seo-autofix'), $keyword);
+                return sprintf(/* translators: %s: text */ __('Add a short product answer for "%s" covering specs, delivery, or warranty. Do not add a blog section.', 'ai-seo-autofix'), $keyword);
             }
             if ($commerce) {
-                return sprintf(__('Add one short collection paragraph for "%s" naming the products and the offer. Do not add a blog article.', 'ai-seo-autofix'), $keyword);
+                return sprintf(/* translators: %s: text */ __('Add one short collection paragraph for "%s" naming the products and the offer. Do not add a blog article.', 'ai-seo-autofix'), $keyword);
             }
-            return sprintf(__('Add a dedicated H2 or FAQ for "%s" to deepen relevance.', 'ai-seo-autofix'), $keyword);
+            return sprintf(/* translators: %s: text */ __('Add a dedicated H2 or FAQ for "%s" to deepen relevance.', 'ai-seo-autofix'), $keyword);
         }
         if ($surface === 'product') {
-            return sprintf(__('"%s" is ranking between positions 10 and 30. Put it in the product title and the short description.', 'ai-seo-autofix'), $keyword);
+            return sprintf(/* translators: %s: text */ __('"%s" is ranking between positions 10 and 30. Put it in the product title and the short description.', 'ai-seo-autofix'), $keyword);
         }
         if ($commerce) {
-            return sprintf(__('"%s" is ranking between positions 10 and 30. Put it in the shop title and a short collection description.', 'ai-seo-autofix'), $keyword);
+            return sprintf(/* translators: %s: text */ __('"%s" is ranking between positions 10 and 30. Put it in the shop title and a short collection description.', 'ai-seo-autofix'), $keyword);
         }
-        return sprintf(__('"%s" is ranking between positions 10 and 30. Strengthen the title, intro, and a dedicated section to push it onto page 1.', 'ai-seo-autofix'), $keyword);
+        return sprintf(/* translators: %s: text */ __('"%s" is ranking between positions 10 and 30. Strengthen the title, intro, and a dedicated section to push it onto page 1.', 'ai-seo-autofix'), $keyword);
     }
 
     private function get_intro_text_for_post($post, $limit = 100) {
@@ -1971,7 +1971,7 @@ class AISEO_Issue_Engine {
                 $url,
                 $score < 50 ? 4 : 3,
                 $psi,
-                sprintf(__('Mobile performance score is %d. Improve LCP, CLS, and JavaScript before the page can pass Core Web Vitals.', 'ai-seo-autofix'), $score),
+                sprintf(/* translators: %d: number */ __('Mobile performance score is %d. Improve LCP, CLS, and JavaScript before the page can pass Core Web Vitals.', 'ai-seo-autofix'), $score),
                 array(
                     __('Compress the hero image and convert it to WebP.', 'ai-seo-autofix'),
                     __('Defer render-blocking CSS and JavaScript.', 'ai-seo-autofix')
@@ -2108,7 +2108,7 @@ class AISEO_Issue_Engine {
                     'roman_urdu' => __('The page is noindexed but should be indexable. Switch to index.', 'ai-seo-autofix'),
                     'english' => __('The page is noindexed but should be indexable. Switch to index.', 'ai-seo-autofix')
                 );
-                $result['rollback'] = sprintf(__('Restore previous robots meta for %s.', 'ai-seo-autofix'), $url);
+                $result['rollback'] = sprintf(/* translators: %s: text */ __('Restore previous robots meta for %s.', 'ai-seo-autofix'), $url);
                 $result['checks'] = array(
                     __('Confirm this URL should be indexable.', 'ai-seo-autofix'),
                     __('Ensure it is not a thin or duplicate page.', 'ai-seo-autofix')
@@ -2123,7 +2123,7 @@ class AISEO_Issue_Engine {
                 $result['recommended']['secondary_fix_type'] = '';
                 $result['recommended']['apply_mode'] = 'REQUIRES_APPROVAL';
                 $result['recommended']['action']['new_canonical'] = $url;
-                $result['recommended']['action']['notes_for_fix_engine'] = sprintf(__('Canonical currently points to %s. Set a self-referencing canonical if this is the preferred URL.', 'ai-seo-autofix'), $canonical);
+                $result['recommended']['action']['notes_for_fix_engine'] = sprintf(/* translators: %s: text */ __('Canonical currently points to %s. Set a self-referencing canonical if this is the preferred URL.', 'ai-seo-autofix'), $canonical);
                 $result['confidence'] = 0.80;
                 $result['explanation'] = array(
                     'roman_urdu' => __('A canonical mismatch was detected. If this URL is preferred, set a self-canonical.', 'ai-seo-autofix'),
@@ -2144,13 +2144,13 @@ class AISEO_Issue_Engine {
             $result['recommended']['apply_mode'] = ($word_count > 0 && $word_count < 250) ? 'REQUIRES_APPROVAL' : 'NO_ACTION';
             $notes = array();
             if (!empty($variant['is_variant'])) {
-                $notes[] = sprintf(__('URL looks like a variant (%s). Keep only the canonical URL in sitemap and internal links.', 'ai-seo-autofix'), $variant['label']);
+                $notes[] = sprintf(/* translators: %s: text */ __('URL looks like a variant (%s). Keep only the canonical URL in sitemap and internal links.', 'ai-seo-autofix'), $variant['label']);
             }
             if ($canonical !== '' && $canonical !== $url) {
-                $notes[] = sprintf(__('Current canonical points to %s.', 'ai-seo-autofix'), $canonical);
+                $notes[] = sprintf(/* translators: %s: text */ __('Current canonical points to %s.', 'ai-seo-autofix'), $canonical);
             }
             if ($word_count > 0 && $word_count < 250) {
-                $notes[] = sprintf(__('Thin content detected (~%d words).', 'ai-seo-autofix'), $word_count);
+                $notes[] = sprintf(/* translators: %d: number */ __('Thin content detected (~%d words).', 'ai-seo-autofix'), $word_count);
             }
             if ($post_id > 0 && $internal_links < 1) {
                 $notes[] = __('No internal links pointing to this page.', 'ai-seo-autofix');
@@ -2210,13 +2210,13 @@ class AISEO_Issue_Engine {
             $result['recommended']['apply_mode'] = ($word_count > 0 && $word_count < 200) ? 'REQUIRES_APPROVAL' : 'NO_ACTION';
             $notes = array();
             if (!empty($variant['is_variant'])) {
-                $notes[] = sprintf(__('URL looks like a variant (%s). Keep only the canonical URL in sitemap.', 'ai-seo-autofix'), $variant['label']);
+                $notes[] = sprintf(/* translators: %s: text */ __('URL looks like a variant (%s). Keep only the canonical URL in sitemap.', 'ai-seo-autofix'), $variant['label']);
             }
             if ($canonical !== '' && $canonical !== $url && $intent === 'index') {
-                $notes[] = sprintf(__('Canonical currently points to %s.', 'ai-seo-autofix'), $canonical);
+                $notes[] = sprintf(/* translators: %s: text */ __('Canonical currently points to %s.', 'ai-seo-autofix'), $canonical);
             }
             if ($word_count > 0 && $word_count < 200) {
-                $notes[] = sprintf(__('Thin content detected (~%d words).', 'ai-seo-autofix'), $word_count);
+                $notes[] = sprintf(/* translators: %d: number */ __('Thin content detected (~%d words).', 'ai-seo-autofix'), $word_count);
             }
             if ($post_id > 0 && $internal_links < 1) {
                 $notes[] = __('No internal links pointing to this page.', 'ai-seo-autofix');
@@ -2333,10 +2333,10 @@ class AISEO_Issue_Engine {
 
             $notes = array();
             if (!empty($variant['is_variant'])) {
-                $notes[] = sprintf(__('URL looks like a variant (%s). Keep only the canonical URL in sitemap and internal links.', 'ai-seo-autofix'), $variant['label']);
+                $notes[] = sprintf(/* translators: %s: text */ __('URL looks like a variant (%s). Keep only the canonical URL in sitemap and internal links.', 'ai-seo-autofix'), $variant['label']);
             }
             if ($canonical !== '' && $canonical !== $url) {
-                $notes[] = sprintf(__('Current canonical points to %s.', 'ai-seo-autofix'), $canonical);
+                $notes[] = sprintf(/* translators: %s: text */ __('Current canonical points to %s.', 'ai-seo-autofix'), $canonical);
             }
 
             if ($intent === 'index' && empty($variant['is_variant'])) {
@@ -2375,10 +2375,10 @@ class AISEO_Issue_Engine {
             $result['recommended']['apply_mode'] = 'NO_ACTION';
             $notes = array();
             if (!empty($variant['is_variant'])) {
-                $notes[] = sprintf(__('URL looks like a variant (%s). This is usually normal.', 'ai-seo-autofix'), $variant['label']);
+                $notes[] = sprintf(/* translators: %s: text */ __('URL looks like a variant (%s). This is usually normal.', 'ai-seo-autofix'), $variant['label']);
             }
             if ($canonical !== '' && $canonical !== $url) {
-                $notes[] = sprintf(__('Canonical currently points to %s.', 'ai-seo-autofix'), $canonical);
+                $notes[] = sprintf(/* translators: %s: text */ __('Canonical currently points to %s.', 'ai-seo-autofix'), $canonical);
             }
             $auto_redirect = $this->auto_redirect_canonical_enabled();
             $redirect_safe = $this->is_safe_canonical_redirect_variant($variant);
@@ -2453,7 +2453,7 @@ class AISEO_Issue_Engine {
                 'roman_urdu' => __('The old URL is 404 and a strong replacement exists. A 301 redirect is a safe recovery.', 'ai-seo-autofix'),
                 'english' => __('The old URL is 404 and a strong match replacement exists. A 301 redirect is a safe recovery path.', 'ai-seo-autofix')
             );
-            $result['rollback'] = sprintf(__('Remove the single 301 redirect rule for %s.', 'ai-seo-autofix'), $url);
+            $result['rollback'] = sprintf(/* translators: %s: text */ __('Remove the single 301 redirect rule for %s.', 'ai-seo-autofix'), $url);
             $result['checks'] = array(
                 __('Target URL returns 200 and is indexable intent.', 'ai-seo-autofix'),
                 __('Similarity >= 0.92 and no closer match exists.', 'ai-seo-autofix'),
@@ -2524,7 +2524,7 @@ class AISEO_Issue_Engine {
                 'roman_urdu' => __('A canonical mismatch was detected. Override only after confirming the preferred URL.', 'ai-seo-autofix'),
                 'english' => __('A canonical mismatch was detected. Override only after confirming the preferred URL.', 'ai-seo-autofix')
             );
-            $result['rollback'] = sprintf(__('Remove the canonical override for %s.', 'ai-seo-autofix'), $url);
+            $result['rollback'] = sprintf(/* translators: %s: text */ __('Remove the canonical override for %s.', 'ai-seo-autofix'), $url);
             $result['checks'] = array(
                 __('Preferred URL is correct and indexable.', 'ai-seo-autofix'),
                 __('No parameter or pagination intent on this URL.', 'ai-seo-autofix'),
@@ -2549,7 +2549,7 @@ class AISEO_Issue_Engine {
                 'roman_urdu' => __('The page is noindexed but should be indexed. Switch it back to index.', 'ai-seo-autofix'),
                 'english' => __('The page is noindexed but intent is to index. Switch to index.', 'ai-seo-autofix')
             );
-            $result['rollback'] = sprintf(__('Restore previous robots meta for %s.', 'ai-seo-autofix'), $url);
+            $result['rollback'] = sprintf(/* translators: %s: text */ __('Restore previous robots meta for %s.', 'ai-seo-autofix'), $url);
             $result['checks'] = array(
                 __('Confirm this URL should be indexable.', 'ai-seo-autofix'),
                 __('Ensure it is not a search, tag, or author archive unless intended.', 'ai-seo-autofix')
@@ -2571,7 +2571,7 @@ class AISEO_Issue_Engine {
                 'roman_urdu' => __('The intent is noindex, but the robots directive does not include noindex.', 'ai-seo-autofix'),
                 'english' => __('Intent is noindex but robots do not include noindex.', 'ai-seo-autofix')
             );
-            $result['rollback'] = sprintf(__('Restore previous robots meta for %s.', 'ai-seo-autofix'), $url);
+            $result['rollback'] = sprintf(/* translators: %s: text */ __('Restore previous robots meta for %s.', 'ai-seo-autofix'), $url);
             $result['checks'] = array(
                 __('Confirm this template should be noindex by policy.', 'ai-seo-autofix')
             );
@@ -3174,7 +3174,7 @@ class AISEO_Issue_Engine {
         }
 
         if ($suspicious >= (int) $threshold) {
-            $alert_text = sprintf(__('Potential Hacked Content Detected. %d+ suspicious URLs found. Please scan your site with Wordfence or Sucuri immediately.', 'ai-seo-autofix'), (int) $threshold);
+            $alert_text = sprintf(/* translators: %d: number */ __('Potential Hacked Content Detected. %d+ suspicious URLs found. Please scan your site with Wordfence or Sucuri immediately.', 'ai-seo-autofix'), (int) $threshold);
             set_transient('aiseo_security_alert', array('ok' => false, 'message' => $alert_text, 'count' => $suspicious, 'samples' => $samples_list), 6 * HOUR_IN_SECONDS);
 
             $issue_id = (int) $this->db->upsert_open_issue(array(
@@ -4319,13 +4319,13 @@ class AISEO_Issue_Engine {
         }
         $parts = array();
         if ($coverage !== '') {
-            $parts[] = sprintf(__('Coverage: %s', 'ai-seo-autofix'), $coverage);
+            $parts[] = sprintf(/* translators: %s: text */ __('Coverage: %s', 'ai-seo-autofix'), $coverage);
         }
         if ($indexing_state !== '') {
-            $parts[] = sprintf(__('Indexing: %s', 'ai-seo-autofix'), $indexing_state);
+            $parts[] = sprintf(/* translators: %s: text */ __('Indexing: %s', 'ai-seo-autofix'), $indexing_state);
         }
         if ($page_fetch_state !== '') {
-            $parts[] = sprintf(__('Fetch: %s', 'ai-seo-autofix'), $page_fetch_state);
+            $parts[] = sprintf(/* translators: %s: text */ __('Fetch: %s', 'ai-seo-autofix'), $page_fetch_state);
         }
         if (empty($parts)) {
             return __('A Google indexing signal was found. Review the details, then apply the fix.', 'ai-seo-autofix');
@@ -4608,22 +4608,20 @@ class AISEO_Issue_Engine {
 
         $posts_table = $wpdb->posts;
         $like = '%' . $wpdb->esc_like($url) . '%';
-        $post_types = array('post', 'page');
+        $post_types = array('post', 'page', '__none__');
         if (post_type_exists('product')) {
-            $post_types[] = 'product';
+            $post_types[2] = 'product';
         }
         $post_types = array_map('sanitize_key', $post_types);
-        $post_types_sql = "'" . implode("','", $post_types) . "'";
-        $sql = $wpdb->prepare(
-            "SELECT COUNT(*) FROM $posts_table
-             WHERE post_status = 'publish'
-             AND post_type IN ($post_types_sql)
-             AND ID <> %d
-             AND post_content LIKE %s",
+        $count = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM %i WHERE post_status = 'publish' AND post_type IN (%s, %s, %s) AND ID <> %d AND post_content LIKE %s",
+            $posts_table,
+            $post_types[0],
+            $post_types[1],
+            $post_types[2],
             $post_id,
             $like
-        );
-        $count = (int) $wpdb->get_var($sql);
+        ));
         if ($count > 0) {
             return $count;
         }
@@ -4781,7 +4779,7 @@ class AISEO_Issue_Engine {
             $data = array();
         }
         if ($code < 200 || $code >= 300) {
-            $message = isset($data['error']['message']) ? (string) $data['error']['message'] : sprintf(__('HTTP %d', 'ai-seo-autofix'), $code);
+            $message = isset($data['error']['message']) ? (string) $data['error']['message'] : sprintf(/* translators: %d: number */ __('HTTP %d', 'ai-seo-autofix'), $code);
             return array('ok' => false, 'error' => $message);
         }
 
@@ -4874,7 +4872,7 @@ class AISEO_Issue_Engine {
             $data = array();
         }
         if ($code < 200 || $code >= 300 || empty($data['ok'])) {
-            $message = !empty($data['error']) ? (string) $data['error'] : sprintf(__('HTTP %d', 'ai-seo-autofix'), $code);
+            $message = !empty($data['error']) ? (string) $data['error'] : sprintf(/* translators: %d: number */ __('HTTP %d', 'ai-seo-autofix'), $code);
             return array('ok' => false, 'error' => $message);
         }
         $raw = array(
@@ -5048,8 +5046,8 @@ class AISEO_Issue_Engine {
             }
             if (!empty($sources)) {
                 $suggested = implode(', ', $sources);
-                $explanation_en .= ' ' . sprintf(__('Suggested sources: %s.', 'ai-seo-autofix'), $suggested);
-                $explanation_ur .= ' ' . sprintf(__('Suggested sources: %s.', 'ai-seo-autofix'), $suggested);
+                $explanation_en .= ' ' . sprintf(/* translators: %s: text */ __('Suggested sources: %s.', 'ai-seo-autofix'), $suggested);
+                $explanation_ur .= ' ' . sprintf(/* translators: %s: text */ __('Suggested sources: %s.', 'ai-seo-autofix'), $suggested);
             }
         }
 
@@ -5845,7 +5843,7 @@ class AISEO_Issue_Engine {
                 $action['yoast_focus_keyword'] = $focus_keyword;
             }
             if (!empty($evidence['query'])) {
-                $action['notes_for_fix_engine'] = sprintf(__('Optimized Snippet for keyword: %s', 'ai-seo-autofix'), (string) $evidence['query']);
+                $action['notes_for_fix_engine'] = sprintf(/* translators: %s: text */ __('Optimized Snippet for keyword: %s', 'ai-seo-autofix'), (string) $evidence['query']);
             }
         }
 
@@ -6096,10 +6094,10 @@ class AISEO_Issue_Engine {
 
         $notes_parts = array();
         if ($content_addition !== '') {
-            $notes_parts[] = sprintf(__('Content addition suggested: %s', 'ai-seo-autofix'), $this->truncate_text(wp_strip_all_tags($content_addition), 300));
+            $notes_parts[] = sprintf(/* translators: %s: text */ __('Content addition suggested: %s', 'ai-seo-autofix'), $this->truncate_text(wp_strip_all_tags($content_addition), 300));
         }
         if ($focus_keyword !== '') {
-            $notes_parts[] = sprintf(__('Suggested focus keyword: %s', 'ai-seo-autofix'), $this->truncate_text($focus_keyword, 80));
+            $notes_parts[] = sprintf(/* translators: %s: text */ __('Suggested focus keyword: %s', 'ai-seo-autofix'), $this->truncate_text($focus_keyword, 80));
         }
 
         $issue_type_key = strtoupper((string) (isset($issue['issue_type']) ? $issue['issue_type'] : ''));

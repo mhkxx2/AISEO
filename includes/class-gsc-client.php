@@ -503,7 +503,7 @@ class AISEO_GSC_Client {
             $data = array();
         }
         if ($code < 200 || $code >= 300) {
-            $message = sprintf(__('HTTP %d', 'ai-seo-autofix'), $code);
+            $message = sprintf(/* translators: %d: number */ __('HTTP %d', 'ai-seo-autofix'), $code);
             if (!empty($data['error']['message'])) {
                 $message .= ': ' . $data['error']['message'];
             } elseif (!empty($data['error_description'])) {

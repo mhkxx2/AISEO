@@ -617,7 +617,7 @@ class AISEO_LLM_Client {
         $code = (int) wp_remote_retrieve_response_code($response);
         $data = json_decode((string) wp_remote_retrieve_body($response), true);
         if ($code < 200 || $code >= 300 || !is_array($data)) {
-            $message = is_array($data) && !empty($data['error']['message']) ? (string) $data['error']['message'] : sprintf(__('HTTP %d from Grok', 'ai-seo-autofix'), $code);
+            $message = is_array($data) && !empty($data['error']['message']) ? (string) $data['error']['message'] : sprintf(/* translators: %d: number */ __('HTTP %d from Grok', 'ai-seo-autofix'), $code);
             return array('ok' => false, 'error' => $message, 'models' => array());
         }
 
@@ -732,7 +732,7 @@ class AISEO_LLM_Client {
                 $message = $data['error'];
             }
             if ($message === '') {
-                $message = sprintf(__('HTTP %1$d from %2$s', 'ai-seo-autofix'), $code, $label);
+                $message = sprintf(/* translators: %1$d: number, %2$s: text */ __('HTTP %1$d from %2$s', 'ai-seo-autofix'), $code, $label);
             }
             return array('ok' => false, 'error' => $message, 'models' => array(), 'rows' => array());
         }
@@ -862,7 +862,7 @@ class AISEO_LLM_Client {
             $blocked = (string) $result['data']['promptFeedback']['blockReason'];
         }
         if ($blocked !== '') {
-            return array('ok' => false, 'error' => sprintf(__('Gemini blocked the prompt: %s', 'ai-seo-autofix'), $blocked), 'provider' => 'gemini', 'model' => $model, 'raw' => $result['data']);
+            return array('ok' => false, 'error' => sprintf(/* translators: %s: text */ __('Gemini blocked the prompt: %s', 'ai-seo-autofix'), $blocked), 'provider' => 'gemini', 'model' => $model, 'raw' => $result['data']);
         }
 
         $text = $this->extract_gemini_text($result['data']);
@@ -973,9 +973,9 @@ class AISEO_LLM_Client {
             return (string) $result['data']['error']['status'];
         }
         if (!empty($result['raw_body'])) {
-            return sprintf(__('HTTP %1$d: %2$s', 'ai-seo-autofix'), (int) $result['code'], trim($result['raw_body']));
+            return sprintf(/* translators: %1$d: number, %2$s: text */ __('HTTP %1$d: %2$s', 'ai-seo-autofix'), (int) $result['code'], trim($result['raw_body']));
         }
-        return sprintf(__('HTTP %d error', 'ai-seo-autofix'), (int) $result['code']);
+        return sprintf(/* translators: %d: number */ __('HTTP %d error', 'ai-seo-autofix'), (int) $result['code']);
     }
 
     private function parse_json_from_text($text) {

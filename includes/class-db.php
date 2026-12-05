@@ -108,7 +108,7 @@ class AISEO_DB {
             'aiseo_serp_positions'
         );
         foreach ($tables as $table) {
-            $this->wpdb->query('DROP TABLE IF EXISTS ' . $this->table($table));
+            $this->wpdb->query($this->wpdb->prepare('DROP TABLE IF EXISTS %i', $this->table($table)));
         }
     }
 
@@ -153,7 +153,7 @@ class AISEO_DB {
 
     public function get_fix($fix_id) {
         $table = $this->table('aiseo_fixes');
-        return $this->wpdb->get_row($this->wpdb->prepare("SELECT * FROM $table WHERE id = %d", $fix_id), ARRAY_A);
+        return $this->wpdb->get_row($this->wpdb->prepare('SELECT * FROM %i WHERE id = %d', $table, $fix_id), ARRAY_A);
     }
 
     public function mark_fix_rolled_back($fix_id) {
@@ -172,18 +172,23 @@ class AISEO_DB {
         $issues = $this->table('aiseo_issues');
         $fixes = $this->table('aiseo_fixes');
         $now = current_time('mysql');
-        $sql = "UPDATE $issues i
+        $this->wpdb->query($this->wpdb->prepare(
+            "UPDATE %i i
             SET i.status = 'resolved', i.updated_at = %s
             WHERE i.status IN ('new','open','pending')
-            AND EXISTS (SELECT 1 FROM $fixes f WHERE f.issue_id = i.id AND f.status = 'applied')
-            AND NOT EXISTS (SELECT 1 FROM $fixes f2 WHERE f2.issue_id = i.id AND f2.status IN ('pending','approved'))";
-        $this->wpdb->query($this->wpdb->prepare($sql, $now));
+            AND EXISTS (SELECT 1 FROM %i f WHERE f.issue_id = i.id AND f.status = 'applied')
+            AND NOT EXISTS (SELECT 1 FROM %i f2 WHERE f2.issue_id = i.id AND f2.status IN ('pending','approved'))",
+            $issues,
+            $now,
+            $fixes,
+            $fixes
+        ));
     }
 
     public function get_issue_counts() {
         $this->close_issues_with_applied_fixes();
         $table = $this->table('aiseo_issues');
-        $rows = $this->wpdb->get_results("SELECT status, COUNT(*) as c FROM $table GROUP BY status");
+        $rows = $this->wpdb->get_results($this->wpdb->prepare('SELECT status, COUNT(*) AS c FROM %i GROUP BY status', $table));
         $counts = array();
         foreach ($rows as $row) {
             $counts[$row->status] = (int) $row->c;
@@ -194,18 +199,18 @@ class AISEO_DB {
     public function get_recent_issues($limit = 20) {
         $table = $this->table('aiseo_issues');
         $limit = (int) $limit;
-        return $this->wpdb->get_results($this->wpdb->prepare("SELECT * FROM $table ORDER BY created_at DESC LIMIT %d", $limit));
+        return $this->wpdb->get_results($this->wpdb->prepare('SELECT * FROM %i ORDER BY created_at DESC LIMIT %d', $table, $limit));
     }
 
     public function get_open_issues($limit = 500) {
         $this->close_issues_with_applied_fixes();
         $table = $this->table('aiseo_issues');
         $limit = (int) $limit;
-        $sql = $this->wpdb->prepare(
-            "SELECT * FROM $table WHERE status IN ('new','open','pending') ORDER BY created_at DESC LIMIT %d",
+        return $this->wpdb->get_results($this->wpdb->prepare(
+            "SELECT * FROM %i WHERE status IN ('new','open','pending') ORDER BY created_at DESC LIMIT %d",
+            $table,
             $limit
-        );
-        return $this->wpdb->get_results($sql);
+        ));
     }
 
     public function get_issues_filtered($statuses, $types, $limit) {
@@ -217,27 +222,56 @@ class AISEO_DB {
         if (empty($statuses)) {
             $statuses = array('new', 'open', 'pending');
         }
-        $where = "status IN ('" . implode("','", array_map('esc_sql', $statuses)) . "')";
-        $params = array();
-        $parts = array();
+        $status_pad = array('__none__', '__none__', '__none__', '__none__', '__none__');
+        foreach ($statuses as $index => $status) {
+            if ($index < 5) {
+                $status_pad[$index] = $status;
+            }
+        }
+        $fetch = min(500, max($limit * 8, $limit));
+        $rows = $this->wpdb->get_results($this->wpdb->prepare(
+            'SELECT * FROM %i WHERE status IN (%s, %s, %s, %s, %s) ORDER BY created_at DESC LIMIT %d',
+            $table,
+            $status_pad[0],
+            $status_pad[1],
+            $status_pad[2],
+            $status_pad[3],
+            $status_pad[4],
+            $fetch
+        ));
+        if (!is_array($rows)) {
+            return array();
+        }
+        $wanted = array();
         foreach ((array) $types as $type) {
             $type = strtoupper(trim((string) $type));
-            if ($type === '') {
-                continue;
+            if ($type !== '') {
+                $wanted[] = $type;
             }
-            if (substr($type, -1) === '%') {
-                $parts[] = 'issue_type LIKE %s';
-            } else {
-                $parts[] = 'issue_type = %s';
+        }
+        if (empty($wanted)) {
+            return array_slice($rows, 0, $limit);
+        }
+        $matched = array();
+        foreach ($rows as $row) {
+            $issue_type = isset($row->issue_type) ? strtoupper((string) $row->issue_type) : '';
+            foreach ($wanted as $type) {
+                if (substr($type, -1) === '%') {
+                    $prefix = substr($type, 0, -1);
+                    if ($prefix !== '' && strpos($issue_type, $prefix) === 0) {
+                        $matched[] = $row;
+                        break;
+                    }
+                } elseif ($issue_type === $type) {
+                    $matched[] = $row;
+                    break;
+                }
             }
-            $params[] = $type;
+            if (count($matched) >= $limit) {
+                break;
+            }
         }
-        if (!empty($parts)) {
-            $where .= ' AND (' . implode(' OR ', $parts) . ')';
-        }
-        $params[] = $limit;
-        $sql = "SELECT * FROM $table WHERE $where ORDER BY created_at DESC LIMIT %d";
-        return $this->wpdb->get_results($this->wpdb->prepare($sql, $params));
+        return $matched;
     }
 
     public function replace_gsc_properties($user_id, $properties) {
@@ -276,20 +310,22 @@ class AISEO_DB {
 
     public function count_gsc_properties($user_id) {
         $table = $this->table('aiseo_gsc_properties');
-        return (int) $this->wpdb->get_var(
-            $this->wpdb->prepare("SELECT COUNT(*) FROM $table WHERE user_id = %d", (int) $user_id)
-        );
+        return (int) $this->wpdb->get_var($this->wpdb->prepare(
+            'SELECT COUNT(*) FROM %i WHERE user_id = %d',
+            $table,
+            (int) $user_id
+        ));
     }
 
     public function get_gsc_properties($user_id, $limit = 100) {
         $table = $this->table('aiseo_gsc_properties');
         $limit = max(1, (int) $limit);
-        $sql = $this->wpdb->prepare(
-            "SELECT * FROM $table WHERE user_id = %d ORDER BY id ASC LIMIT %d",
+        return $this->wpdb->get_results($this->wpdb->prepare(
+            'SELECT * FROM %i WHERE user_id = %d ORDER BY id ASC LIMIT %d',
+            $table,
             (int) $user_id,
             $limit
-        );
-        return $this->wpdb->get_results($sql, ARRAY_A);
+        ), ARRAY_A);
     }
 
     public function get_first_gsc_property($user_id) {
@@ -302,17 +338,17 @@ class AISEO_DB {
 
     public function get_issue($issue_id) {
         $table = $this->table('aiseo_issues');
-        return $this->wpdb->get_row($this->wpdb->prepare("SELECT * FROM $table WHERE id = %d", (int) $issue_id), ARRAY_A);
+        return $this->wpdb->get_row($this->wpdb->prepare('SELECT * FROM %i WHERE id = %d', $table, (int) $issue_id), ARRAY_A);
     }
 
     public function get_open_issue_by_type_url($issue_type, $url, $query = '') {
         $table = $this->table('aiseo_issues');
-        $sql = $this->wpdb->prepare(
-            "SELECT * FROM $table WHERE issue_type = %s AND url = %s AND status IN ('new','open','pending') ORDER BY id DESC LIMIT 20",
+        $rows = $this->wpdb->get_results($this->wpdb->prepare(
+            "SELECT * FROM %i WHERE issue_type = %s AND url = %s AND status IN ('new','open','pending') ORDER BY id DESC LIMIT 20",
+            $table,
             sanitize_text_field($issue_type),
             $url
-        );
-        $rows = $this->wpdb->get_results($sql, ARRAY_A);
+        ), ARRAY_A);
         if (empty($rows)) {
             return null;
         }
@@ -406,22 +442,30 @@ class AISEO_DB {
         $fixes = $this->table('aiseo_fixes');
         $issues = $this->table('aiseo_issues');
         $limit = (int) $limit;
-        $sql = $this->wpdb->prepare(
-            "SELECT f.*, i.url FROM $fixes f LEFT JOIN $issues i ON i.id = f.issue_id ORDER BY f.created_at DESC LIMIT %d",
+        return $this->wpdb->get_results($this->wpdb->prepare(
+            'SELECT f.*, i.url FROM %i f LEFT JOIN %i i ON i.id = f.issue_id ORDER BY f.created_at DESC LIMIT %d',
+            $fixes,
+            $issues,
             $limit
-        );
-        return $this->wpdb->get_results($sql);
+        ));
     }
 
     public function count_fixes_by_status($status) {
         $table = $this->table('aiseo_fixes');
-        $sql = $this->wpdb->prepare("SELECT COUNT(*) FROM $table WHERE status = %s", sanitize_text_field($status));
-        return (int) $this->wpdb->get_var($sql);
+        return (int) $this->wpdb->get_var($this->wpdb->prepare(
+            'SELECT COUNT(*) FROM %i WHERE status = %s',
+            $table,
+            sanitize_text_field($status)
+        ));
     }
 
     public function bulk_approve_pending_fixes() {
         $table = $this->table('aiseo_fixes');
-        return $this->wpdb->query("UPDATE $table SET status = 'approved', last_error = NULL WHERE status = 'pending'");
+        return $this->wpdb->query($this->wpdb->prepare(
+            "UPDATE %i SET status = 'approved', last_error = NULL WHERE status = %s",
+            $table,
+            'pending'
+        ));
     }
 
     public function get_fix_for_issue_type($issue_id, $fix_type, $status = '') {
@@ -429,34 +473,35 @@ class AISEO_DB {
         $issue_id = (int) $issue_id;
         $fix_type = sanitize_text_field($fix_type);
         if ($status !== '') {
-            $sql = $this->wpdb->prepare(
-                "SELECT * FROM $table WHERE issue_id = %d AND fix_type = %s AND status = %s ORDER BY id DESC LIMIT 1",
+            return $this->wpdb->get_row($this->wpdb->prepare(
+                'SELECT * FROM %i WHERE issue_id = %d AND fix_type = %s AND status = %s ORDER BY id DESC LIMIT 1',
+                $table,
                 $issue_id,
                 $fix_type,
                 sanitize_text_field($status)
-            );
-        } else {
-            $sql = $this->wpdb->prepare(
-                "SELECT * FROM $table WHERE issue_id = %d AND fix_type = %s ORDER BY id DESC LIMIT 1",
-                $issue_id,
-                $fix_type
-            );
+            ), ARRAY_A);
         }
-        return $this->wpdb->get_row($sql, ARRAY_A);
+        return $this->wpdb->get_row($this->wpdb->prepare(
+            'SELECT * FROM %i WHERE issue_id = %d AND fix_type = %s ORDER BY id DESC LIMIT 1',
+            $table,
+            $issue_id,
+            $fix_type
+        ), ARRAY_A);
     }
 
     public function get_fix_for_url($url, $fix_type) {
         $issues = $this->table('aiseo_issues');
         $fixes = $this->table('aiseo_fixes');
-        $sql = $this->wpdb->prepare(
-            "SELECT f.* FROM $fixes f
-             INNER JOIN $issues i ON i.id = f.issue_id
+        return $this->wpdb->get_row($this->wpdb->prepare(
+            "SELECT f.* FROM %i f
+             INNER JOIN %i i ON i.id = f.issue_id
              WHERE i.url = %s AND f.fix_type = %s AND f.status = 'applied' AND f.rollback_at IS NULL
              ORDER BY f.applied_at DESC LIMIT 1",
+            $fixes,
+            $issues,
             $url,
             $fix_type
-        );
-        return $this->wpdb->get_row($sql);
+        ));
     }
 
     public function insert_keyword($data) {
@@ -506,7 +551,7 @@ class AISEO_DB {
 
     public function get_keyword($keyword_id) {
         $table = $this->table('aiseo_keywords');
-        return $this->wpdb->get_row($this->wpdb->prepare("SELECT * FROM $table WHERE id = %d", $keyword_id), ARRAY_A);
+        return $this->wpdb->get_row($this->wpdb->prepare('SELECT * FROM %i WHERE id = %d', $table, $keyword_id), ARRAY_A);
     }
 
     public function get_keywords($args = array()) {
@@ -519,51 +564,68 @@ class AISEO_DB {
             'order' => 'priority_desc'
         );
         $args = wp_parse_args($args, $defaults);
-
-        $where = array();
-        $params = array();
-        if (!empty($args['enabled_only'])) {
-            $where[] = 'enabled = 1';
-        }
-        if (!empty($args['track_freq'])) {
-            $where[] = 'track_freq = %s';
-            $params[] = $args['track_freq'];
-        }
-
-        $sql = "SELECT * FROM $table";
-        if (!empty($where)) {
-            $sql .= ' WHERE ' . implode(' AND ', $where);
-        }
-
-        if ($args['order'] === 'keyword_asc') {
-            $sql .= ' ORDER BY keyword ASC';
+        $freq = sanitize_text_field((string) $args['track_freq']);
+        if (!empty($args['enabled_only']) && $freq !== '') {
+            $rows = $this->wpdb->get_results($this->wpdb->prepare(
+                'SELECT * FROM %i WHERE enabled = 1 AND track_freq = %s',
+                $table,
+                $freq
+            ));
+        } elseif (!empty($args['enabled_only'])) {
+            $rows = $this->wpdb->get_results($this->wpdb->prepare(
+                'SELECT * FROM %i WHERE enabled = 1',
+                $table
+            ));
+        } elseif ($freq !== '') {
+            $rows = $this->wpdb->get_results($this->wpdb->prepare(
+                'SELECT * FROM %i WHERE track_freq = %s',
+                $table,
+                $freq
+            ));
         } else {
-            $sql .= ' ORDER BY priority DESC, id ASC';
+            $rows = $this->wpdb->get_results($this->wpdb->prepare(
+                'SELECT * FROM %i WHERE id > %d',
+                $table,
+                0
+            ));
         }
-
+        if (!is_array($rows)) {
+            return array();
+        }
+        if ($args['order'] === 'keyword_asc') {
+            usort($rows, function ($a, $b) {
+                return strcasecmp((string) $a->keyword, (string) $b->keyword);
+            });
+        } else {
+            usort($rows, function ($a, $b) {
+                $priority = (int) $b->priority - (int) $a->priority;
+                if ($priority !== 0) {
+                    return $priority;
+                }
+                return (int) $a->id - (int) $b->id;
+            });
+        }
+        $offset = max(0, (int) $args['offset']);
         $limit = (int) $args['limit'];
-        $offset = (int) $args['offset'];
-        if ($limit > 0) {
-            $sql .= ' LIMIT ' . $limit;
-            if ($offset > 0) {
-                $sql .= ' OFFSET ' . $offset;
-            }
+        if ($offset > 0 || $limit > 0) {
+            $rows = array_slice($rows, $offset, $limit > 0 ? $limit : null);
         }
-
-        if (!empty($params)) {
-            $sql = $this->wpdb->prepare($sql, $params);
-        }
-
-        return $this->wpdb->get_results($sql);
+        return $rows;
     }
 
     public function count_keywords($enabled_only = true) {
         $table = $this->table('aiseo_keywords');
-        $sql = "SELECT COUNT(*) FROM $table";
         if ($enabled_only) {
-            $sql .= ' WHERE enabled = 1';
+            return (int) $this->wpdb->get_var($this->wpdb->prepare(
+                'SELECT COUNT(*) FROM %i WHERE enabled = 1',
+                $table
+            ));
         }
-        return (int) $this->wpdb->get_var($sql);
+        return (int) $this->wpdb->get_var($this->wpdb->prepare(
+            'SELECT COUNT(*) FROM %i WHERE id > %d',
+            $table,
+            0
+        ));
     }
 
     public function insert_serp_run($keyword_id, $status, $search_id, $raw_json) {
@@ -605,7 +667,7 @@ class AISEO_DB {
     public function get_latest_run_for_keyword($keyword_id) {
         $table = $this->table('aiseo_serp_runs');
         return $this->wpdb->get_row(
-            $this->wpdb->prepare("SELECT * FROM $table WHERE keyword_id = %d ORDER BY run_date DESC, id DESC LIMIT 1", $keyword_id),
+            $this->wpdb->prepare('SELECT * FROM %i WHERE keyword_id = %d ORDER BY run_date DESC, id DESC LIMIT 1', $table, $keyword_id),
             ARRAY_A
         );
     }
@@ -613,7 +675,7 @@ class AISEO_DB {
     public function get_previous_run_for_keyword($keyword_id, $run_date) {
         $table = $this->table('aiseo_serp_runs');
         return $this->wpdb->get_row(
-            $this->wpdb->prepare("SELECT * FROM $table WHERE keyword_id = %d AND run_date < %s ORDER BY run_date DESC, id DESC LIMIT 1", $keyword_id, $run_date),
+            $this->wpdb->prepare('SELECT * FROM %i WHERE keyword_id = %d AND run_date < %s ORDER BY run_date DESC, id DESC LIMIT 1', $table, $keyword_id, $run_date),
             ARRAY_A
         );
     }
@@ -621,7 +683,7 @@ class AISEO_DB {
     public function get_best_position_for_run($run_id, $domain) {
         $table = $this->table('aiseo_serp_positions');
         return $this->wpdb->get_row(
-            $this->wpdb->prepare("SELECT position, url, title FROM $table WHERE run_id = %d AND domain = %s ORDER BY position ASC LIMIT 1", $run_id, $domain),
+            $this->wpdb->prepare('SELECT position, url, title FROM %i WHERE run_id = %d AND domain = %s ORDER BY position ASC LIMIT 1', $table, $run_id, $domain),
             ARRAY_A
         );
     }

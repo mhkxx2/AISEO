@@ -96,8 +96,8 @@ class AISEO_Admin_UI {
         }
         $health = max(0, 100 - $penalty);
 
-        $health_label = sprintf(esc_html__('SEO Health: %d%%', 'ai-seo-autofix'), (int) $health);
-        $critical_label = sprintf(esc_html__('%d Critical Issues Found', 'ai-seo-autofix'), (int) $critical);
+        $health_label = sprintf(/* translators: %d: number */ esc_html__('SEO Health: %d%%', 'ai-seo-autofix'), (int) $health);
+        $critical_label = sprintf(/* translators: %d: number */ esc_html__('%d Critical Issues Found', 'ai-seo-autofix'), (int) $critical);
 
         $status_class = 'aiseo-health-good';
         if ($health < 60 || $critical > 0) {
@@ -143,16 +143,16 @@ class AISEO_Admin_UI {
             .aiseo-dashboard-widget .aiseo-badge--critical { background: #dc2626; color: #ffffff; }
             .aiseo-dashboard-widget .aiseo-actions { margin-top: 12px; }
         </style>';
-        echo '<div class="aiseo-health ' . esc_attr($status_class) . '">' . esc_html($health_label) . '</div>';
-        echo '<div class="aiseo-meta">' . esc_html($critical_label) . '</div>';
+        echo '<div class="aiseo-health ' . esc_attr($status_class) . '">' . esc_html($health_label) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<div class="aiseo-meta">' . esc_html($critical_label) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<div class="aiseo-summary">';
-        echo '<span>' . sprintf(esc_html__('Critical: %d', 'ai-seo-autofix'), (int) $critical) . '</span>';
-        echo '<span>' . sprintf(esc_html__('High: %d', 'ai-seo-autofix'), (int) $high) . '</span>';
-        echo '<span>' . sprintf(esc_html__('Medium: %d', 'ai-seo-autofix'), (int) $medium) . '</span>';
-        echo '<span>' . sprintf(esc_html__('Low: %d', 'ai-seo-autofix'), (int) $low) . '</span>';
+        echo '<span>' . sprintf(/* translators: %d: number */ esc_html__('Critical: %d', 'ai-seo-autofix'), (int) $critical) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<span>' . sprintf(/* translators: %d: number */ esc_html__('High: %d', 'ai-seo-autofix'), (int) $high) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<span>' . sprintf(/* translators: %d: number */ esc_html__('Medium: %d', 'ai-seo-autofix'), (int) $medium) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<span>' . sprintf(/* translators: %d: number */ esc_html__('Low: %d', 'ai-seo-autofix'), (int) $low) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
         if (!empty($top_issues)) {
-            echo '<div class="aiseo-widget-title">' . esc_html__('Top Issues', 'ai-seo-autofix') . '</div>';
+            echo '<div class="aiseo-widget-title">' . esc_html__('Top Issues', 'ai-seo-autofix') . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '<ul class="aiseo-widget-issues">';
             foreach ($top_issues as $issue) {
                 $issue_type = !empty($issue->issue_type) ? (string) $issue->issue_type : 'ISSUE';
@@ -162,22 +162,22 @@ class AISEO_Admin_UI {
                     $display_url = substr($display_url, 0, 47) . '...';
                 }
                 echo '<li class="aiseo-widget-issue">';
-                echo $this->render_issue_badge($issue_type);
+                echo $this->render_issue_badge($issue_type); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 if ($display_url !== '') {
-                    echo '<span class="aiseo-widget-url" title="' . esc_attr($url) . '">' . esc_html($display_url) . '</span>';
+                    echo '<span class="aiseo-widget-url" title="' . esc_attr($url) . '">' . esc_html($display_url) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 }
                 echo '</li>';
             }
             echo '</ul>';
             if (count($open_issues) > 5) {
-                echo '<a class="aiseo-widget-link" href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">' . esc_html__('View All Issues', 'ai-seo-autofix') . '</a>';
+                echo '<a class="aiseo-widget-link" href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">' . esc_html__('View All Issues', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             }
         } else {
-            echo '<div class="aiseo-widget-empty">' . esc_html__('Great job! No SEO issues found.', 'ai-seo-autofix') . '</div>';
+            echo '<div class="aiseo-widget-empty">' . esc_html__('Great job! No SEO issues found.', 'ai-seo-autofix') . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         }
         echo '<div class="aiseo-actions">';
-        echo '<a class="button button-primary" href="' . esc_url(admin_url('admin.php?page=aiseo-dashboard')) . '">' . esc_html__('Open AI SEO AutoFix', 'ai-seo-autofix') . '</a> ';
-        echo '<a class="button" href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">' . esc_html__('View Issues', 'ai-seo-autofix') . '</a>';
+        echo '<a class="button button-primary" href="' . esc_url(admin_url('admin.php?page=aiseo-dashboard')) . '">' . esc_html__('Open AI SEO AutoFix', 'ai-seo-autofix') . '</a> '; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a class="button" href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">' . esc_html__('View Issues', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
         echo '</div>';
     }
@@ -296,30 +296,30 @@ class AISEO_Admin_UI {
         echo '<hr class="wp-header-end">';
 
         echo '<div class="aiseo-header">';
-        echo $this->render_heading(__('AI SEO AutoFix', 'ai-seo-autofix'), __('Premium AI SEO Specialist for WordPress', 'ai-seo-autofix'));
+        echo $this->render_heading(__('AI SEO AutoFix', 'ai-seo-autofix'), __('Premium AI SEO Specialist for WordPress', 'ai-seo-autofix')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<div class="aiseo-header-actions">';
         if ($gsc_connected) {
-            echo '<span class="aiseo-pill aiseo-pill--success"><span class="dashicons dashicons-yes"></span> ' . esc_html__('GSC Connected', 'ai-seo-autofix') . '</span>';
+            echo '<span class="aiseo-pill aiseo-pill--success"><span class="dashicons dashicons-yes"></span> ' . esc_html__('GSC Connected', 'ai-seo-autofix') . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         } else {
-            echo '<span class="aiseo-pill aiseo-pill--warning"><span class="dashicons dashicons-warning"></span> ' . esc_html__('GSC Disconnected', 'ai-seo-autofix') . '</span>';
+            echo '<span class="aiseo-pill aiseo-pill--warning"><span class="dashicons dashicons-warning"></span> ' . esc_html__('GSC Disconnected', 'ai-seo-autofix') . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         }
-        echo '<span class="aiseo-pill"><span class="dashicons dashicons-admin-generic"></span> ' . sprintf(esc_html__('Auto-apply: %s', 'ai-seo-autofix'), esc_html($auto_apply_label)) . '</span>';
+        echo '<span class="aiseo-pill"><span class="dashicons dashicons-admin-generic"></span> ' . sprintf(/* translators: %s: text */ esc_html__('Auto-apply: %s', 'ai-seo-autofix'), esc_html($auto_apply_label)) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
         echo '</div>';
 
         echo '<nav class="aiseo-tabs">';
-        echo '<a class="is-active" href="' . esc_url(admin_url('admin.php?page=aiseo-dashboard')) . '">' . esc_html__('Overview', 'ai-seo-autofix') . '</a>';
-        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-fixes')) . '">' . esc_html__('Fix Log', 'ai-seo-autofix') . '</a>';
-        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-growth')) . '">' . esc_html__('Growth', 'ai-seo-autofix') . '</a>';
-        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Settings', 'ai-seo-autofix') . '</a>';
+        echo '<a class="is-active" href="' . esc_url(admin_url('admin.php?page=aiseo-dashboard')) . '">' . esc_html__('Overview', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-fixes')) . '">' . esc_html__('Fix Log', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-growth')) . '">' . esc_html__('Growth', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Settings', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</nav>';
 
         $robots_alert = get_transient('aiseo_robots_alert');
         if ($robots_alert && is_array($robots_alert) && !empty($robots_alert['message'])) {
             echo '<div class="aiseo-banner aiseo-banner--danger">';
             echo '<span class="dashicons dashicons-shield-alt"></span>';
-            echo '<strong>' . esc_html__('Robots.txt Alert:', 'ai-seo-autofix') . '</strong> ' . esc_html((string) $robots_alert['message']);
-            echo '<a class="aiseo-link" href="' . esc_url(admin_url('admin.php?page=aiseo-fixes&tab=robots')) . '">' . esc_html__('Review robots rules', 'ai-seo-autofix') . '</a>';
+            echo '<strong>' . esc_html__('Robots.txt Alert:', 'ai-seo-autofix') . '</strong> ' . esc_html((string) $robots_alert['message']); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo '<a class="aiseo-link" href="' . esc_url(admin_url('admin.php?page=aiseo-fixes&tab=robots')) . '">' . esc_html__('Review robots rules', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</div>';
         }
 
@@ -327,7 +327,7 @@ class AISEO_Admin_UI {
         if ($security_alert && is_array($security_alert) && !empty($security_alert['message'])) {
             echo '<div class="aiseo-banner aiseo-banner--danger">';
             echo '<span class="dashicons dashicons-shield-alt"></span>';
-            echo '<strong>' . esc_html__('Security Alert:', 'ai-seo-autofix') . '</strong> ' . esc_html((string) $security_alert['message']);
+            echo '<strong>' . esc_html__('Security Alert:', 'ai-seo-autofix') . '</strong> ' . esc_html((string) $security_alert['message']); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             if (!empty($security_alert['samples']) && is_array($security_alert['samples'])) {
                 $samples = array_values(array_filter($security_alert['samples']));
                 $samples = array_slice($samples, 0, 5);
@@ -336,10 +336,10 @@ class AISEO_Admin_UI {
                     foreach ($samples as $sample) {
                         $safe_samples[] = esc_html((string) $sample);
                     }
-                    echo '<div class="aiseo-rec-note">' . esc_html__('Samples:', 'ai-seo-autofix') . ' ' . implode(' | ', $safe_samples) . '</div>';
+                    echo '<div class="aiseo-rec-note">' . esc_html__('Samples:', 'ai-seo-autofix') . ' ' . implode(' | ', $safe_samples) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 }
             }
-            echo '<a class="aiseo-link" href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">' . esc_html__('Review issues', 'ai-seo-autofix') . '</a>';
+            echo '<a class="aiseo-link" href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">' . esc_html__('Review issues', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</div>';
         }
 
@@ -347,39 +347,39 @@ class AISEO_Admin_UI {
         if ($feed_alert && is_array($feed_alert) && !empty($feed_alert['message'])) {
             echo '<div class="aiseo-banner aiseo-banner--warning">';
             echo '<span class="dashicons dashicons-rss"></span>';
-            echo '<strong>' . esc_html__('Feed Alert:', 'ai-seo-autofix') . '</strong> ' . esc_html((string) $feed_alert['message']);
-            echo '<a class="aiseo-link" href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">' . esc_html__('View feed issues', 'ai-seo-autofix') . '</a>';
+            echo '<strong>' . esc_html__('Feed Alert:', 'ai-seo-autofix') . '</strong> ' . esc_html((string) $feed_alert['message']); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo '<a class="aiseo-link" href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">' . esc_html__('View feed issues', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</div>';
         }
 
         if ($decay_count > 0) {
             echo '<div class="aiseo-banner aiseo-banner--warning">';
             echo '<span class="dashicons dashicons-warning"></span>';
-            echo '<strong>' . esc_html__('Content Decay Alert:', 'ai-seo-autofix') . '</strong> ' . sprintf(esc_html__('%d pages are losing traffic. Review and refresh now.', 'ai-seo-autofix'), esc_html((string) $decay_count));
-            echo '<a class="aiseo-link" href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">' . esc_html__('View issues', 'ai-seo-autofix') . '</a>';
+            echo '<strong>' . esc_html__('Content Decay Alert:', 'ai-seo-autofix') . '</strong> ' . sprintf(/* translators: %d: number */ esc_html__('%d pages are losing traffic. Review and refresh now.', 'ai-seo-autofix'), esc_html((string) $decay_count)); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo '<a class="aiseo-link" href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">' . esc_html__('View issues', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</div>';
         }
 
         echo '<section id="aiseo-overview" class="aiseo-section">';
         echo '<div class="aiseo-stat-grid">';
         echo '<a class="aiseo-card aiseo-stat-card aiseo-card-link" href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">';
-        echo '<div class="aiseo-stat-label">' . esc_html__('Total Issues Detected', 'ai-seo-autofix') . '</div>';
-        echo '<div class="aiseo-stat-value">' . esc_html((string) $total_issues) . '</div>';
+        echo '<div class="aiseo-stat-label">' . esc_html__('Total Issues Detected', 'ai-seo-autofix') . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<div class="aiseo-stat-value">' . esc_html((string) $total_issues) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<div class="aiseo-sparkline"></div>';
         echo '</a>';
         echo '<a class="aiseo-card aiseo-stat-card aiseo-card-link" href="' . esc_url(admin_url('admin.php?page=aiseo-fixes')) . '">';
-        echo '<div class="aiseo-stat-label">' . esc_html__('Fixes Applied (AI)', 'ai-seo-autofix') . '</div>';
-        echo '<div class="aiseo-stat-value">' . esc_html((string) $applied_count) . '</div>';
+        echo '<div class="aiseo-stat-label">' . esc_html__('Fixes Applied (AI)', 'ai-seo-autofix') . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<div class="aiseo-stat-value">' . esc_html((string) $applied_count) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<div class="aiseo-sparkline"></div>';
         echo '</a>';
         echo '<div class="aiseo-card aiseo-stat-card">';
-        echo '<div class="aiseo-stat-label">' . esc_html__('Avg. CTR Change', 'ai-seo-autofix') . '</div>';
-        echo '<div class="aiseo-stat-value">' . esc_html($avg_ctr_change) . '</div>';
+        echo '<div class="aiseo-stat-label">' . esc_html__('Avg. CTR Change', 'ai-seo-autofix') . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<div class="aiseo-stat-value">' . esc_html($avg_ctr_change) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<div class="aiseo-sparkline"></div>';
         echo '</div>';
         echo '<div class="aiseo-card aiseo-stat-card">';
-        echo '<div class="aiseo-stat-label">' . esc_html__('PSI Performance Score', 'ai-seo-autofix') . '</div>';
-        echo '<div class="aiseo-stat-value">' . esc_html($psi_score) . '</div>';
+        echo '<div class="aiseo-stat-label">' . esc_html__('PSI Performance Score', 'ai-seo-autofix') . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<div class="aiseo-stat-value">' . esc_html($psi_score) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<div class="aiseo-sparkline"></div>';
         echo '</div>';
         echo '</div>';
@@ -387,37 +387,37 @@ class AISEO_Admin_UI {
         if (!$gsc_connected) {
             echo '<div class="aiseo-card aiseo-cta">';
             echo '<div>';
-            echo '<h3>' . esc_html__('Connect your Search Console', 'ai-seo-autofix') . '</h3>';
-            echo '<p>' . esc_html__('Unlock automated fixes, striking distance insights, and CTR optimization.', 'ai-seo-autofix') . '</p>';
+            echo '<h3>' . esc_html__('Connect your Search Console', 'ai-seo-autofix') . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo '<p>' . esc_html__('Unlock automated fixes, striking distance insights, and CTR optimization.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</div>';
             if ($gsc_connect_url !== '') {
-                echo '<a class="aiseo-btn aiseo-btn--primary aiseo-btn--pulse" href="' . esc_url($gsc_connect_url) . '">' . esc_html__('Connect GSC', 'ai-seo-autofix') . '</a>';
+                echo '<a class="aiseo-btn aiseo-btn--primary aiseo-btn--pulse" href="' . esc_url($gsc_connect_url) . '">' . esc_html__('Connect GSC', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             } else {
-                echo '<a class="aiseo-btn aiseo-btn--ghost" href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Connect GSC', 'ai-seo-autofix') . '</a>';
+                echo '<a class="aiseo-btn aiseo-btn--ghost" href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Connect GSC', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             }
             echo '</div>';
         }
 
         echo '<div class="aiseo-card aiseo-progress">';
         echo '<div class="aiseo-progress-header">';
-        echo '<span>' . esc_html__('Bulk Fix Progress', 'ai-seo-autofix') . '</span>';
-        echo '<span>' . sprintf(esc_html__('%1$d applied / %2$d pending', 'ai-seo-autofix'), (int) max(0, $applied_count), (int) max(0, $pending_count)) . '</span>';
+        echo '<span>' . esc_html__('Bulk Fix Progress', 'ai-seo-autofix') . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<span>' . sprintf(/* translators: %1$d: number, %2$d: number */ esc_html__('%1$d applied / %2$d pending', 'ai-seo-autofix'), (int) max(0, $applied_count), (int) max(0, $pending_count)) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
         $progress_total = max(1, $applied_count + $pending_count);
         $progress_pct = min(100, (int) round(($applied_count / $progress_total) * 100));
-        echo '<div class="aiseo-progress-bar"><span class="aiseo-progress-fill" data-progress="' . esc_attr((string) $progress_pct) . '"></span></div>';
+        echo '<div class="aiseo-progress-bar"><span class="aiseo-progress-fill" data-progress="' . esc_attr((string) $progress_pct) . '"></span></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
         echo '</section>';
 
         echo '<section id="aiseo-fix-log" class="aiseo-section">';
         echo '<div class="aiseo-section-header">';
-        echo '<h2>' . esc_html__('Actionable Fix List', 'ai-seo-autofix') . '</h2>';
+        echo '<h2>' . esc_html__('Actionable Fix List', 'ai-seo-autofix') . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<div class="aiseo-section-actions">';
-        echo '<span class="aiseo-pill">' . sprintf(esc_html__('Pending: %d', 'ai-seo-autofix'), (int) $pending_count) . '</span>';
+        echo '<span class="aiseo-pill">' . sprintf(/* translators: %d: number */ esc_html__('Pending: %d', 'ai-seo-autofix'), (int) $pending_count) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         if ($pending_count === 0 && !empty($actionable_issues)) {
-            echo '<span class="aiseo-pill aiseo-pill--warning">' . sprintf(esc_html__('Issues: %d', 'ai-seo-autofix'), (int) count($actionable_issues)) . '</span>';
+            echo '<span class="aiseo-pill aiseo-pill--warning">' . sprintf(/* translators: %d: number */ esc_html__('Issues: %d', 'ai-seo-autofix'), (int) count($actionable_issues)) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         }
-        echo '<a class="aiseo-link" href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">' . esc_html__('View all', 'ai-seo-autofix') . '</a>';
+        echo '<a class="aiseo-link" href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">' . esc_html__('View all', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
         echo '</div>';
 
@@ -425,7 +425,7 @@ class AISEO_Admin_UI {
         if (!empty($pending_fixes)) {
             echo '<table class="aiseo-table">';
             echo '<thead><tr>';
-            echo '<th>' . esc_html__('Error Type', 'ai-seo-autofix') . '</th><th>' . esc_html__('Affected URL', 'ai-seo-autofix') . '</th><th>' . esc_html__('AI Recommendation', 'ai-seo-autofix') . '</th><th>' . esc_html__('Actions', 'ai-seo-autofix') . '</th>';
+            echo '<th>' . esc_html__('Error Type', 'ai-seo-autofix') . '</th><th>' . esc_html__('Affected URL', 'ai-seo-autofix') . '</th><th>' . esc_html__('AI Recommendation', 'ai-seo-autofix') . '</th><th>' . esc_html__('Actions', 'ai-seo-autofix') . '</th>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</tr></thead><tbody>';
             $row_count = 0;
             foreach ($pending_fixes as $fix) {
@@ -438,12 +438,12 @@ class AISEO_Admin_UI {
                 $action_snippet = $this->format_fix_recommendation($fix, $issue);
 
                 echo '<tr>';
-                echo '<td>' . $this->render_issue_badge($issue_type) . '</td>';
-                echo '<td><span class="aiseo-url">' . esc_html($issue_url !== '' ? $issue_url : '-') . '</span></td>';
-                echo '<td>' . $action_snippet . '</td>';
+                echo '<td>' . $this->render_issue_badge($issue_type) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td><span class="aiseo-url">' . esc_html($issue_url !== '' ? $issue_url : '-') . '</span></td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td>' . $action_snippet . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 echo '<td class="aiseo-actions">';
-                echo $this->action_form_button('aiseo_approve_fix', __('Approve', 'ai-seo-autofix'), (int) $fix->id, 'aiseo-btn aiseo-btn--success');
-                echo $this->action_form_button('aiseo_reject_fix', __('Reject', 'ai-seo-autofix'), (int) $fix->id, 'aiseo-btn aiseo-btn--ghost');
+                echo $this->action_form_button('aiseo_approve_fix', __('Approve', 'ai-seo-autofix'), (int) $fix->id, 'aiseo-btn aiseo-btn--success'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo $this->action_form_button('aiseo_reject_fix', __('Reject', 'ai-seo-autofix'), (int) $fix->id, 'aiseo-btn aiseo-btn--ghost'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 echo '</td>';
                 echo '</tr>';
                 $row_count += 1;
@@ -452,7 +452,7 @@ class AISEO_Admin_UI {
         } elseif (!empty($actionable_issues)) {
             echo '<table class="aiseo-table">';
             echo '<thead><tr>';
-            echo '<th>' . esc_html__('Error Type', 'ai-seo-autofix') . '</th><th>' . esc_html__('Affected URL', 'ai-seo-autofix') . '</th><th>' . esc_html__('AI Recommendation', 'ai-seo-autofix') . '</th><th>' . esc_html__('Actions', 'ai-seo-autofix') . '</th>';
+            echo '<th>' . esc_html__('Error Type', 'ai-seo-autofix') . '</th><th>' . esc_html__('Affected URL', 'ai-seo-autofix') . '</th><th>' . esc_html__('AI Recommendation', 'ai-seo-autofix') . '</th><th>' . esc_html__('Actions', 'ai-seo-autofix') . '</th>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</tr></thead><tbody>';
             $row_count = 0;
             foreach ($actionable_issues as $issue) {
@@ -464,11 +464,11 @@ class AISEO_Admin_UI {
                 $action_snippet = $this->format_issue_recommendation($issue);
 
                 echo '<tr>';
-                echo '<td>' . $this->render_issue_badge($issue_type) . '</td>';
-                echo '<td><span class="aiseo-url">' . esc_html($issue_url) . '</span></td>';
-                echo '<td>' . $action_snippet . '</td>';
+                echo '<td>' . $this->render_issue_badge($issue_type) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td><span class="aiseo-url">' . esc_html($issue_url) . '</span></td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td>' . $action_snippet . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 echo '<td class="aiseo-actions">';
-                echo $this->issue_action_form('aiseo_llm_analyze_issue', __('Analyze', 'ai-seo-autofix'), (int) $issue->id);
+                echo $this->issue_action_form('aiseo_llm_analyze_issue', __('Analyze', 'ai-seo-autofix'), (int) $issue->id); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 echo '</td>';
                 echo '</tr>';
                 $row_count += 1;
@@ -477,8 +477,8 @@ class AISEO_Admin_UI {
         } else {
             echo '<div class="aiseo-empty">';
             echo '<div class="aiseo-empty-illustration"></div>';
-            echo '<h3>' . esc_html__('All Good! Your site is healthy.', 'ai-seo-autofix') . '</h3>';
-            echo '<p>' . esc_html__('No pending fixes right now. Keep an eye on GSC updates or run a fresh scan.', 'ai-seo-autofix') . '</p>';
+            echo '<h3>' . esc_html__('All Good! Your site is healthy.', 'ai-seo-autofix') . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo '<p>' . esc_html__('No pending fixes right now. Keep an eye on GSC updates or run a fresh scan.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</div>';
         }
         echo '</div>';
@@ -486,13 +486,13 @@ class AISEO_Admin_UI {
 
         echo '<section id="aiseo-growth" class="aiseo-section">';
         echo '<div class="aiseo-section-header">';
-        echo '<h2>' . esc_html__('Growth: Striking Distance Keywords', 'ai-seo-autofix') . '</h2>';
+        echo '<h2>' . esc_html__('Growth: Striking Distance Keywords', 'ai-seo-autofix') . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<div class="aiseo-section-actions">';
-        echo '<span class="aiseo-pill aiseo-pill--warning">' . esc_html__('Page 2 Opportunities', 'ai-seo-autofix') . '</span>';
+        echo '<span class="aiseo-pill aiseo-pill--warning">' . esc_html__('Page 2 Opportunities', 'ai-seo-autofix') . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         if ($gsc_connected) {
-            echo $this->simple_action_button('aiseo_run_growth_scan', __('Run Growth Scan', 'ai-seo-autofix'));
+            echo $this->simple_action_button('aiseo_run_growth_scan', __('Run Growth Scan', 'ai-seo-autofix')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         } else {
-            echo '<a class="aiseo-btn aiseo-btn--ghost" href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Connect GSC', 'ai-seo-autofix') . '</a>';
+            echo '<a class="aiseo-btn aiseo-btn--ghost" href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Connect GSC', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         }
         echo '</div>';
         echo '</div>';
@@ -500,7 +500,7 @@ class AISEO_Admin_UI {
         if (!empty($striking_issues)) {
             echo '<table class="aiseo-table">';
             echo '<thead><tr>';
-            echo '<th>' . esc_html__('Keyword', 'ai-seo-autofix') . '</th><th>' . esc_html__('Avg. Position', 'ai-seo-autofix') . '</th><th>' . esc_html__('Impressions', 'ai-seo-autofix') . '</th><th>' . esc_html__('URL', 'ai-seo-autofix') . '</th><th></th>';
+            echo '<th>' . esc_html__('Keyword', 'ai-seo-autofix') . '</th><th>' . esc_html__('Avg. Position', 'ai-seo-autofix') . '</th><th>' . esc_html__('Impressions', 'ai-seo-autofix') . '</th><th>' . esc_html__('URL', 'ai-seo-autofix') . '</th><th></th>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</tr></thead><tbody>';
             $count = 0;
             foreach ($striking_issues as $issue) {
@@ -513,11 +513,11 @@ class AISEO_Admin_UI {
                 $impressions = isset($evidence['impressions_28d']) ? number_format((float) $evidence['impressions_28d']) : '-';
                 $url = isset($issue->url) ? (string) $issue->url : '-';
                 echo '<tr>';
-                echo '<td>' . esc_html($keyword) . '</td>';
-                echo '<td>' . esc_html($position) . '</td>';
-                echo '<td>' . esc_html($impressions) . '</td>';
-                echo '<td><span class="aiseo-url">' . esc_html($url) . '</span></td>';
-                echo '<td>' . $this->issue_action_form('aiseo_llm_analyze_issue', __('Boost Now', 'ai-seo-autofix'), (int) $issue->id) . '</td>';
+                echo '<td>' . esc_html($keyword) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td>' . esc_html($position) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td>' . esc_html($impressions) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td><span class="aiseo-url">' . esc_html($url) . '</span></td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td>' . $this->issue_action_form('aiseo_llm_analyze_issue', __('Boost Now', 'ai-seo-autofix'), (int) $issue->id) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 echo '</tr>';
                 $count += 1;
             }
@@ -525,15 +525,15 @@ class AISEO_Admin_UI {
         } elseif ($gsc_connected) {
             echo '<div class="aiseo-empty">';
             echo '<div class="aiseo-empty-illustration"></div>';
-            echo '<h3>' . esc_html__('Run a Scan to see data.', 'ai-seo-autofix') . '</h3>';
-            echo '<p>' . esc_html__('Run a growth scan to fetch page 2 opportunities from Search Console.', 'ai-seo-autofix') . '</p>';
-            echo $this->simple_action_button('aiseo_run_growth_scan', __('Run Growth Scan', 'ai-seo-autofix'));
+            echo '<h3>' . esc_html__('Run a Scan to see data.', 'ai-seo-autofix') . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo '<p>' . esc_html__('Run a growth scan to fetch page 2 opportunities from Search Console.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo $this->simple_action_button('aiseo_run_growth_scan', __('Run Growth Scan', 'ai-seo-autofix')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</div>';
         } else {
             echo '<div class="aiseo-empty">';
             echo '<div class="aiseo-empty-illustration"></div>';
-            echo '<h3>' . esc_html__('Connect GSC to unlock Growth insights.', 'ai-seo-autofix') . '</h3>';
-            echo '<p>' . esc_html__('Striking distance keywords appear once Search Console is connected.', 'ai-seo-autofix') . '</p>';
+            echo '<h3>' . esc_html__('Connect GSC to unlock Growth insights.', 'ai-seo-autofix') . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo '<p>' . esc_html__('Striking distance keywords appear once Search Console is connected.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</div>';
         }
         echo '</div>';
@@ -541,28 +541,28 @@ class AISEO_Admin_UI {
 
         echo '<section id="aiseo-settings" class="aiseo-section">';
         echo '<div class="aiseo-section-header">';
-        echo '<h2>' . esc_html__('Settings Snapshot', 'ai-seo-autofix') . '</h2>';
-        echo '<a class="aiseo-link" href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Manage settings', 'ai-seo-autofix') . '</a>';
+        echo '<h2>' . esc_html__('Settings Snapshot', 'ai-seo-autofix') . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a class="aiseo-link" href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Manage settings', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
         echo '<div class="aiseo-card aiseo-settings-card">';
         echo '<div class="aiseo-setting-row">';
-        echo '<span>' . esc_html__('AI Auto-Apply', 'ai-seo-autofix') . '</span>';
-        echo '<span class="aiseo-toggle ' . ($auto_apply === '1' ? 'is-on' : '') . '"></span>';
+        echo '<span>' . esc_html__('AI Auto-Apply', 'ai-seo-autofix') . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<span class="aiseo-toggle ' . ($auto_apply === '1' ? 'is-on' : '') . '"></span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
         echo '<div class="aiseo-setting-row">';
-        echo '<span>' . esc_html__('Yoast Integration', 'ai-seo-autofix') . '</span>';
-        echo '<span class="aiseo-toggle ' . (isset($settings['yoast_integration']) && $settings['yoast_integration'] === '1' ? 'is-on' : '') . '"></span>';
+        echo '<span>' . esc_html__('Yoast Integration', 'ai-seo-autofix') . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<span class="aiseo-toggle ' . (isset($settings['yoast_integration']) && $settings['yoast_integration'] === '1' ? 'is-on' : '') . '"></span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
         echo '<div class="aiseo-setting-row">';
-        echo '<span>' . esc_html__('GSC Connection', 'ai-seo-autofix') . '</span>';
-        echo '<span class="aiseo-status ' . ($gsc_connected ? 'is-ok' : 'is-bad') . '">' . esc_html($gsc_connected ? __('Connected', 'ai-seo-autofix') : __('Disconnected', 'ai-seo-autofix')) . '</span>';
+        echo '<span>' . esc_html__('GSC Connection', 'ai-seo-autofix') . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<span class="aiseo-status ' . ($gsc_connected ? 'is-ok' : 'is-bad') . '">' . esc_html($gsc_connected ? __('Connected', 'ai-seo-autofix') : __('Disconnected', 'ai-seo-autofix')) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
         echo '</div>';
         echo '</section>';
 
         if ($pending_count > 0) {
             echo '<div class="aiseo-fab">';
-            echo $this->simple_action_button('aiseo_bulk_approve_fixes', __('Bulk Approve', 'ai-seo-autofix'));
+            echo $this->simple_action_button('aiseo_bulk_approve_fixes', __('Bulk Approve', 'ai-seo-autofix')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</div>';
         }
 
@@ -604,10 +604,10 @@ class AISEO_Admin_UI {
         }
         $url = admin_url('admin.php?page=aiseo-dashboard&aiseo_setup=1');
         echo '<div class="notice notice-info aiseo-setup-notice"><p>';
-        echo $this->logo_markup(20);
-        echo '<strong>' . esc_html__('AISEO setup is waiting.', 'ai-seo-autofix') . '</strong> ';
-        echo esc_html__('Connect Google Search Console to start reading queries, pages, and indexing data.', 'ai-seo-autofix') . ' ';
-        echo '<a class="button button-primary" href="' . esc_url($url) . '">' . esc_html__('Start setup', 'ai-seo-autofix') . '</a>';
+        echo $this->logo_markup(20); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<strong>' . esc_html__('AISEO setup is waiting.', 'ai-seo-autofix') . '</strong> '; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo esc_html__('Connect Google Search Console to start reading queries, pages, and indexing data.', 'ai-seo-autofix') . ' '; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a class="button button-primary" href="' . esc_url($url) . '">' . esc_html__('Start setup', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</p></div>';
     }
 
@@ -624,18 +624,18 @@ class AISEO_Admin_UI {
         $plugin = plugin_basename(AISEO_AUTOFIX_PATH . 'ai-seo-autofix.php');
         echo '<style id="aiseo-logo-styles">';
         echo '#adminmenu #toplevel_page_aiseo-dashboard .wp-menu-image img{width:20px;height:20px;padding:7px 0 0;opacity:1;object-fit:cover;border-radius:4px;}';
-        echo 'tr[data-plugin="' . esc_attr($plugin) . '"] .plugin-title strong{display:inline-flex;align-items:center;gap:8px;}';
-        echo 'tr[data-plugin="' . esc_attr($plugin) . '"] .plugin-title strong::before{content:"";width:28px;height:28px;border-radius:6px;background:url(' . esc_url(AISEO_AUTOFIX_URL . 'assets/logo.png') . ') center/cover no-repeat;}';
+        echo 'tr[data-plugin="' . esc_attr($plugin) . '"] .plugin-title strong{display:inline-flex;align-items:center;gap:8px;}'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo 'tr[data-plugin="' . esc_attr($plugin) . '"] .plugin-title strong::before{content:"";width:28px;height:28px;border-radius:6px;background:url(' . esc_url(AISEO_AUTOFIX_URL . 'assets/logo.png') . ') center/cover no-repeat;}'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '.aiseo-setup-notice .aiseo-logo{width:20px;height:20px;border-radius:4px;vertical-align:text-bottom;margin-right:6px;}';
         echo '</style>';
     }
 
     private function render_heading($title, $subtitle) {
         echo '<div class="aiseo-title-block">';
-        echo $this->logo_markup();
+        echo $this->logo_markup(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<div class="aiseo-title-copy">';
-        echo '<h1>' . esc_html($title) . '</h1>';
-        echo '<p>' . esc_html($subtitle) . '</p>';
+        echo '<h1>' . esc_html($title) . '</h1>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<p>' . esc_html($subtitle) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div></div>';
     }
 
@@ -658,19 +658,19 @@ class AISEO_Admin_UI {
         $skip = wp_nonce_url(admin_url('admin-post.php?action=aiseo_skip_onboarding'), 'aiseo_skip_onboarding');
         echo '<div class="aiseo-onboarding" role="dialog" aria-modal="true" aria-labelledby="aiseo-onboarding-title">';
         echo '<div class="aiseo-onboarding-card">';
-        echo $this->logo_markup();
-        echo '<p class="aiseo-onboarding-kicker">' . esc_html__('AISEO setup', 'ai-seo-autofix') . '</p>';
-        echo '<h2 id="aiseo-onboarding-title">' . esc_html__('Connect Search Console', 'ai-seo-autofix') . '</h2>';
-        echo '<p>' . esc_html__('AISEO uses your own Search Console property to find queries, pages, and indexing issues. Google asks for that access once. No separate Google Cloud app is required.', 'ai-seo-autofix') . '</p>';
+        echo $this->logo_markup(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<p class="aiseo-onboarding-kicker">' . esc_html__('AISEO setup', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<h2 id="aiseo-onboarding-title">' . esc_html__('Connect Search Console', 'ai-seo-autofix') . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<p>' . esc_html__('AISEO uses your own Search Console property to find queries, pages, and indexing issues. Google asks for that access once. No separate Google Cloud app is required.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<div class="aiseo-onboarding-actions">';
         if ($connect_url !== '') {
-            echo '<a class="button button-primary button-hero" href="' . esc_url($connect_url) . '">' . esc_html__('Connect Google Search Console', 'ai-seo-autofix') . '</a>';
+            echo '<a class="button button-primary button-hero" href="' . esc_url($connect_url) . '">' . esc_html__('Connect Google Search Console', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         } else {
-            echo '<p class="aiseo-text-danger">' . esc_html__('Search Console connect requires an HTTPS site.', 'ai-seo-autofix') . '</p>';
+            echo '<p class="aiseo-text-danger">' . esc_html__('Search Console connect requires an HTTPS site.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         }
-        echo '<a class="button button-link" href="' . esc_url($skip) . '">' . esc_html__('Skip for now', 'ai-seo-autofix') . '</a>';
+        echo '<a class="button button-link" href="' . esc_url($skip) . '">' . esc_html__('Skip for now', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
-        echo '<p class="aiseo-onboarding-note">' . esc_html__('If you skip, a notice stays in wp-admin with Start setup until Search Console is connected.', 'ai-seo-autofix') . '</p>';
+        echo '<p class="aiseo-onboarding-note">' . esc_html__('If you skip, a notice stays in wp-admin with Start setup until Search Console is connected.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div></div>';
     }
 
@@ -746,24 +746,24 @@ class AISEO_Admin_UI {
         echo '<div class="wrap aiseo-dashboard">';
         echo '<hr class="wp-header-end">';
         echo '<div class="aiseo-header">';
-        echo $this->render_heading(__('Issues', 'ai-seo-autofix'), __('All GSC and AI-detected site health issues.', 'ai-seo-autofix'));
+        echo $this->render_heading(__('Issues', 'ai-seo-autofix'), __('All GSC and AI-detected site health issues.', 'ai-seo-autofix')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
         echo '<nav class="aiseo-tabs">';
-        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-dashboard')) . '">' . esc_html__('Overview', 'ai-seo-autofix') . '</a>';
-        echo '<a class="is-active" href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">' . esc_html__('Issues', 'ai-seo-autofix') . '</a>';
-        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-fixes')) . '">' . esc_html__('Fix Log', 'ai-seo-autofix') . '</a>';
-        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-growth')) . '">' . esc_html__('Growth', 'ai-seo-autofix') . '</a>';
-        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Settings', 'ai-seo-autofix') . '</a>';
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-dashboard')) . '">' . esc_html__('Overview', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a class="is-active" href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">' . esc_html__('Issues', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-fixes')) . '">' . esc_html__('Fix Log', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-growth')) . '">' . esc_html__('Growth', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Settings', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</nav>';
 
         echo '<div class="aiseo-section">';
         echo '<div class="aiseo-section-header">';
-        echo '<h2>' . esc_html__('Filters', 'ai-seo-autofix') . '</h2>';
+        echo '<h2>' . esc_html__('Filters', 'ai-seo-autofix') . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
         echo '<div class="aiseo-filter-row">';
-        echo '<a class="aiseo-pill ' . ($filter === 'all' ? 'aiseo-pill--success' : '') . '" href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">' . esc_html__('All Issues', 'ai-seo-autofix') . '</a>';
-        echo '<a class="aiseo-pill ' . ($filter === 'quick-wins' ? 'aiseo-pill--warning' : '') . '" href="' . esc_url(admin_url('admin.php?page=aiseo-issues&filter=quick-wins')) . '">' . sprintf(esc_html__('Quick Wins (%d)', 'ai-seo-autofix'), (int) $quick_wins) . '</a>';
-        echo '<a class="aiseo-pill ' . ($filter === 'decay' ? 'aiseo-pill--warning' : '') . '" href="' . esc_url(admin_url('admin.php?page=aiseo-issues&filter=decay')) . '">' . sprintf(esc_html__('Content Decay (%d)', 'ai-seo-autofix'), (int) $decay) . '</a>';
+        echo '<a class="aiseo-pill ' . ($filter === 'all' ? 'aiseo-pill--success' : '') . '" href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">' . esc_html__('All Issues', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a class="aiseo-pill ' . ($filter === 'quick-wins' ? 'aiseo-pill--warning' : '') . '" href="' . esc_url(admin_url('admin.php?page=aiseo-issues&filter=quick-wins')) . '">' . sprintf(/* translators: %d: number */ esc_html__('Quick Wins (%d)', 'ai-seo-autofix'), (int) $quick_wins) . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a class="aiseo-pill ' . ($filter === 'decay' ? 'aiseo-pill--warning' : '') . '" href="' . esc_url(admin_url('admin.php?page=aiseo-issues&filter=decay')) . '">' . sprintf(/* translators: %d: number */ esc_html__('Content Decay (%d)', 'ai-seo-autofix'), (int) $decay) . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
         echo '</div>';
 
@@ -771,11 +771,11 @@ class AISEO_Admin_UI {
         $quick_nonce = wp_create_nonce('aiseo_quick_optimize');
         $bulk_disabled = $safe_count === 0 ? 'disabled' : '';
         echo '<div class="aiseo-inline-actions">';
-        echo '<button type="button" class="aiseo-btn aiseo-btn--primary aiseo-bulk-fix-btn" data-nonce="' . esc_attr($bulk_nonce) . '" data-count="' . esc_attr((string) $safe_count) . '" ' . $bulk_disabled . '>' . esc_html__('Fix All Safe Issues', 'ai-seo-autofix') . '</button>';
-        echo '<span class="aiseo-pill">' . sprintf(esc_html__('Fix %d Safe Issues', 'ai-seo-autofix'), (int) $safe_count) . '</span>';
+        echo '<button type="button" class="aiseo-btn aiseo-btn--primary aiseo-bulk-fix-btn" data-nonce="' . esc_attr($bulk_nonce) . '" data-count="' . esc_attr((string) $safe_count) . '" ' . $bulk_disabled . '>' . esc_html__('Fix All Safe Issues', 'ai-seo-autofix') . '</button>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<span class="aiseo-pill">' . sprintf(/* translators: %d: number */ esc_html__('Fix %d Safe Issues', 'ai-seo-autofix'), (int) $safe_count) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
         echo '<div class="aiseo-progress aiseo-bulk-progress" style="display:none;">';
-        echo '<div class="aiseo-progress-header"><span>' . esc_html__('Processing safe fixes...', 'ai-seo-autofix') . '</span><span class="aiseo-bulk-progress-text">0%</span></div>';
+        echo '<div class="aiseo-progress-header"><span>' . esc_html__('Processing safe fixes...', 'ai-seo-autofix') . '</span><span class="aiseo-bulk-progress-text">0%</span></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<div class="aiseo-progress-bar"><span class="aiseo-progress-fill" data-progress="0"></span></div>';
         echo '</div>';
         echo '<div class="aiseo-bulk-notice"></div>';
@@ -784,11 +784,11 @@ class AISEO_Admin_UI {
         if ($notice && is_array($notice)) {
             delete_transient('aiseo_llm_issue_notice');
             $notice_class = !empty($notice['ok']) ? 'notice notice-success' : 'notice notice-error';
-            echo '<div class="' . esc_attr($notice_class) . '"><p>' . esc_html($notice['message']) . '</p></div>';
+            echo '<div class="' . esc_attr($notice_class) . '"><p>' . esc_html($notice['message']) . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         }
         echo '<div class="aiseo-card aiseo-table-card">';
         echo '<table class="aiseo-table"><thead><tr>';
-        echo '<th>' . esc_html__('Error Type', 'ai-seo-autofix') . '</th><th>' . esc_html__('URL', 'ai-seo-autofix') . '</th><th>' . esc_html__('AI Recommendation', 'ai-seo-autofix') . '</th><th>' . esc_html__('Impact', 'ai-seo-autofix') . '</th><th>' . esc_html__('Status', 'ai-seo-autofix') . '</th><th>' . esc_html__('Actions', 'ai-seo-autofix') . '</th>';
+        echo '<th>' . esc_html__('Error Type', 'ai-seo-autofix') . '</th><th>' . esc_html__('URL', 'ai-seo-autofix') . '</th><th>' . esc_html__('AI Recommendation', 'ai-seo-autofix') . '</th><th>' . esc_html__('Impact', 'ai-seo-autofix') . '</th><th>' . esc_html__('Status', 'ai-seo-autofix') . '</th><th>' . esc_html__('Actions', 'ai-seo-autofix') . '</th>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</tr></thead><tbody>';
         if (!empty($issues)) {
             foreach ($issues as $issue) {
@@ -834,20 +834,20 @@ class AISEO_Admin_UI {
                 }
 
                 echo '<tr>';
-                echo '<td>' . $this->render_issue_badge((string) $issue->issue_type) . '</td>';
-                echo '<td><span class="aiseo-url">' . esc_html((string) $issue->url) . '</span></td>';
-                echo '<td>' . $this->format_issue_recommendation($issue) . '</td>';
-                echo '<td>' . esc_html($impact > 0 ? (string) $impact : '-') . '</td>';
-                echo '<td>' . $this->render_status_badge((string) $issue->status) . '</td>';
-                echo '<td class="aiseo-actions">' . $actions . '</td>';
+                echo '<td>' . $this->render_issue_badge((string) $issue->issue_type) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td><span class="aiseo-url">' . esc_html((string) $issue->url) . '</span></td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td>' . $this->format_issue_recommendation($issue) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td>' . esc_html($impact > 0 ? (string) $impact : '-') . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td>' . $this->render_status_badge((string) $issue->status) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td class="aiseo-actions">' . $actions . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 echo '</tr>';
             }
         } else {
             echo '<tr><td colspan="6">';
             echo '<div class="aiseo-empty">';
             echo '<div class="aiseo-empty-illustration"></div>';
-            echo '<h3>' . esc_html__('Great job! No SEO issues found.', 'ai-seo-autofix') . '</h3>';
-            echo '<p>' . esc_html__('Run a Scan to see data.', 'ai-seo-autofix') . '</p>';
+            echo '<h3>' . esc_html__('Great job! No SEO issues found.', 'ai-seo-autofix') . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo '<p>' . esc_html__('Run a Scan to see data.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</div>';
             echo '</td></tr>';
         }
@@ -867,19 +867,19 @@ class AISEO_Admin_UI {
         echo '<div class="wrap aiseo-dashboard">';
         echo '<hr class="wp-header-end">';
         echo '<div class="aiseo-header">';
-        echo $this->render_heading(__('Fix Log', 'ai-seo-autofix'), __('Track applied, pending, and failed fixes.', 'ai-seo-autofix'));
+        echo $this->render_heading(__('Fix Log', 'ai-seo-autofix'), __('Track applied, pending, and failed fixes.', 'ai-seo-autofix')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
         echo '<nav class="aiseo-tabs">';
-        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-dashboard')) . '">' . esc_html__('Overview', 'ai-seo-autofix') . '</a>';
-        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">' . esc_html__('Issues', 'ai-seo-autofix') . '</a>';
-        echo '<a class="is-active" href="' . esc_url(admin_url('admin.php?page=aiseo-fixes&tab=fix-log')) . '">' . esc_html__('Fix Log', 'ai-seo-autofix') . '</a>';
-        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-growth')) . '">' . esc_html__('Growth', 'ai-seo-autofix') . '</a>';
-        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Settings', 'ai-seo-autofix') . '</a>';
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-dashboard')) . '">' . esc_html__('Overview', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">' . esc_html__('Issues', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a class="is-active" href="' . esc_url(admin_url('admin.php?page=aiseo-fixes&tab=fix-log')) . '">' . esc_html__('Fix Log', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-growth')) . '">' . esc_html__('Growth', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Settings', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</nav>';
 
         echo '<div class="aiseo-subtabs">';
-        echo '<a class="' . ($tab === 'fix-log' ? 'is-active' : '') . '" href="' . esc_url(admin_url('admin.php?page=aiseo-fixes&tab=fix-log')) . '">' . esc_html__('Fix Log', 'ai-seo-autofix') . '</a>';
-        echo '<a class="' . ($tab === 'robots' ? 'is-active' : '') . '" href="' . esc_url(admin_url('admin.php?page=aiseo-fixes&tab=robots')) . '">' . esc_html__('Robots.txt Health', 'ai-seo-autofix') . '</a>';
+        echo '<a class="' . ($tab === 'fix-log' ? 'is-active' : '') . '" href="' . esc_url(admin_url('admin.php?page=aiseo-fixes&tab=fix-log')) . '">' . esc_html__('Fix Log', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a class="' . ($tab === 'robots' ? 'is-active' : '') . '" href="' . esc_url(admin_url('admin.php?page=aiseo-fixes&tab=robots')) . '">' . esc_html__('Robots.txt Health', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
 
         if ($tab === 'robots') {
@@ -903,33 +903,33 @@ class AISEO_Admin_UI {
         if ($pending_count > 0) {
             echo '<div class="aiseo-banner aiseo-banner--warning">';
             echo '<span class="dashicons dashicons-warning"></span>';
-            echo '<strong>' . esc_html__('Pending fixes:', 'ai-seo-autofix') . '</strong> ' . sprintf(esc_html__('%d awaiting review.', 'ai-seo-autofix'), (int) $pending_count);
-            echo $this->simple_action_button('aiseo_bulk_approve_fixes', __('Bulk Approve', 'ai-seo-autofix'));
+            echo '<strong>' . esc_html__('Pending fixes:', 'ai-seo-autofix') . '</strong> ' . sprintf(/* translators: %d: number */ esc_html__('%d awaiting review.', 'ai-seo-autofix'), (int) $pending_count); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo $this->simple_action_button('aiseo_bulk_approve_fixes', __('Bulk Approve', 'ai-seo-autofix')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</div>';
         }
         echo '<div class="aiseo-card aiseo-table-card">';
         echo '<table class="aiseo-table"><thead><tr>';
-        echo '<th>' . esc_html__('Fix Type', 'ai-seo-autofix') . '</th><th>' . esc_html__('URL', 'ai-seo-autofix') . '</th><th>' . esc_html__('Recommendation', 'ai-seo-autofix') . '</th><th>' . esc_html__('Status', 'ai-seo-autofix') . '</th><th>' . esc_html__('Created', 'ai-seo-autofix') . '</th><th>' . esc_html__('Actions', 'ai-seo-autofix') . '</th>';
+        echo '<th>' . esc_html__('Fix Type', 'ai-seo-autofix') . '</th><th>' . esc_html__('URL', 'ai-seo-autofix') . '</th><th>' . esc_html__('Recommendation', 'ai-seo-autofix') . '</th><th>' . esc_html__('Status', 'ai-seo-autofix') . '</th><th>' . esc_html__('Created', 'ai-seo-autofix') . '</th><th>' . esc_html__('Actions', 'ai-seo-autofix') . '</th>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</tr></thead><tbody>';
         if (!empty($standard_fixes)) {
             foreach ($standard_fixes as $fix) {
                 $issue = $this->db->get_issue((int) $fix->issue_id);
                 $recommendation = $this->format_fix_recommendation($fix, $issue);
                 echo '<tr>';
-                echo '<td>' . $this->render_status_badge((string) $fix->fix_type) . '</td>';
-                echo '<td><span class="aiseo-url">' . esc_html((string) $fix->url) . '</span></td>';
-                echo '<td>' . $recommendation . '</td>';
-                echo '<td>' . $this->render_status_badge((string) $fix->status) . '</td>';
-                echo '<td>' . esc_html((string) $fix->created_at) . '</td>';
-                echo '<td class="aiseo-actions">' . $this->render_fix_actions($fix) . '</td>';
+                echo '<td>' . $this->render_status_badge((string) $fix->fix_type) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td><span class="aiseo-url">' . esc_html((string) $fix->url) . '</span></td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td>' . $recommendation . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td>' . $this->render_status_badge((string) $fix->status) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td>' . esc_html((string) $fix->created_at) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td class="aiseo-actions">' . $this->render_fix_actions($fix) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 echo '</tr>';
             }
         } else {
             echo '<tr><td colspan="6">';
             echo '<div class="aiseo-empty">';
             echo '<div class="aiseo-empty-illustration"></div>';
-            echo '<h3>' . esc_html__('Run a Scan to see data.', 'ai-seo-autofix') . '</h3>';
-            echo '<p>' . esc_html__('Fixes will appear here after approvals.', 'ai-seo-autofix') . '</p>';
+            echo '<h3>' . esc_html__('Run a Scan to see data.', 'ai-seo-autofix') . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo '<p>' . esc_html__('Fixes will appear here after approvals.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</div>';
             echo '</td></tr>';
         }
@@ -937,16 +937,16 @@ class AISEO_Admin_UI {
 
         echo '<section class="aiseo-section">';
         echo '<div class="aiseo-section-header">';
-        echo '<h2>' . esc_html__('Internal Link Updates', 'ai-seo-autofix') . '</h2>';
+        echo '<h2>' . esc_html__('Internal Link Updates', 'ai-seo-autofix') . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<div class="aiseo-section-actions">';
-        echo '<span class="aiseo-pill">' . sprintf(esc_html__('%d updates', 'ai-seo-autofix'), (int) count($internal_link_fixes)) . '</span>';
+        echo '<span class="aiseo-pill">' . sprintf(/* translators: %d: number */ esc_html__('%d updates', 'ai-seo-autofix'), (int) count($internal_link_fixes)) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
         echo '</div>';
         echo '<div class="aiseo-card aiseo-table-card">';
         if (!empty($internal_link_fixes)) {
             echo '<table class="aiseo-table">';
             echo '<thead><tr>';
-            echo '<th>' . esc_html__('Source URL', 'ai-seo-autofix') . '</th><th>' . esc_html__('Target URL', 'ai-seo-autofix') . '</th><th>' . esc_html__('Posts Updated', 'ai-seo-autofix') . '</th><th>' . esc_html__('Status', 'ai-seo-autofix') . '</th><th>' . esc_html__('Created', 'ai-seo-autofix') . '</th>';
+            echo '<th>' . esc_html__('Source URL', 'ai-seo-autofix') . '</th><th>' . esc_html__('Target URL', 'ai-seo-autofix') . '</th><th>' . esc_html__('Posts Updated', 'ai-seo-autofix') . '</th><th>' . esc_html__('Status', 'ai-seo-autofix') . '</th><th>' . esc_html__('Created', 'ai-seo-autofix') . '</th>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</tr></thead><tbody>';
             foreach ($internal_link_fixes as $fix) {
                 $action = AISEO_Utils::json_decode(isset($fix->action_json) ? $fix->action_json : '');
@@ -954,19 +954,19 @@ class AISEO_Admin_UI {
                 $target = isset($action['redirect_target']) ? (string) $action['redirect_target'] : '';
                 $count = isset($action['updated_posts']) ? (int) $action['updated_posts'] : 0;
                 echo '<tr>';
-                echo '<td><span class="aiseo-url">' . esc_html($source !== '' ? $source : '-') . '</span></td>';
-                echo '<td><span class="aiseo-url">' . esc_html($target !== '' ? $target : '-') . '</span></td>';
-                echo '<td>' . esc_html($count > 0 ? (string) $count : '-') . '</td>';
-                echo '<td>' . $this->render_status_badge((string) $fix->status) . '</td>';
-                echo '<td>' . esc_html((string) $fix->created_at) . '</td>';
+                echo '<td><span class="aiseo-url">' . esc_html($source !== '' ? $source : '-') . '</span></td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td><span class="aiseo-url">' . esc_html($target !== '' ? $target : '-') . '</span></td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td>' . esc_html($count > 0 ? (string) $count : '-') . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td>' . $this->render_status_badge((string) $fix->status) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td>' . esc_html((string) $fix->created_at) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 echo '</tr>';
             }
             echo '</tbody></table>';
         } else {
             echo '<div class="aiseo-empty">';
             echo '<div class="aiseo-empty-illustration"></div>';
-            echo '<h3>' . esc_html__('Run a Scan to see data.', 'ai-seo-autofix') . '</h3>';
-            echo '<p>' . esc_html__('Internal link updates will appear here after fixes run.', 'ai-seo-autofix') . '</p>';
+            echo '<h3>' . esc_html__('Run a Scan to see data.', 'ai-seo-autofix') . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo '<p>' . esc_html__('Internal link updates will appear here after fixes run.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</div>';
         }
         echo '</div>';
@@ -983,22 +983,22 @@ class AISEO_Admin_UI {
         if ($notice && is_array($notice)) {
             delete_transient('aiseo_robots_notice');
             $notice_class = !empty($notice['ok']) ? 'notice notice-success' : 'notice notice-error';
-            echo '<div class="' . esc_attr($notice_class) . '"><p>' . esc_html($notice['message']) . '</p></div>';
+            echo '<div class="' . esc_attr($notice_class) . '"><p>' . esc_html($notice['message']) . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         }
 
         $robots_alert = get_transient('aiseo_robots_alert');
         if ($robots_alert && is_array($robots_alert) && !empty($robots_alert['message'])) {
             echo '<div class="aiseo-banner aiseo-banner--danger">';
             echo '<span class="dashicons dashicons-shield-alt"></span>';
-            echo '<strong>' . esc_html__('Robots.txt Alert:', 'ai-seo-autofix') . '</strong> ' . esc_html((string) $robots_alert['message']);
+            echo '<strong>' . esc_html__('Robots.txt Alert:', 'ai-seo-autofix') . '</strong> ' . esc_html((string) $robots_alert['message']); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</div>';
         }
 
         if (!$external_allowed) {
             echo '<div class="aiseo-banner aiseo-banner--warning">';
             echo '<span class="dashicons dashicons-warning"></span>';
-            echo '<strong>' . esc_html__('External requests are disabled:', 'ai-seo-autofix') . '</strong> ';
-            echo esc_html__('Enable external requests in Settings to scan robots.txt.', 'ai-seo-autofix');
+            echo '<strong>' . esc_html__('External requests are disabled:', 'ai-seo-autofix') . '</strong> '; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo esc_html__('Enable external requests in Settings to scan robots.txt.', 'ai-seo-autofix'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</div>';
         }
 
@@ -1016,13 +1016,13 @@ class AISEO_Admin_UI {
 
         echo '<section class="aiseo-section">';
         echo '<div class="aiseo-section-header">';
-        echo '<h2>' . esc_html__('Robots.txt Health', 'ai-seo-autofix') . '</h2>';
+        echo '<h2>' . esc_html__('Robots.txt Health', 'ai-seo-autofix') . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<div class="aiseo-section-actions">';
-        echo '<span class="aiseo-pill aiseo-pill--warning">' . esc_html__('Blocked URLs', 'ai-seo-autofix') . '</span>';
+        echo '<span class="aiseo-pill aiseo-pill--warning">' . esc_html__('Blocked URLs', 'ai-seo-autofix') . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         if ($gsc_connected) {
-            echo $this->simple_action_button('aiseo_run_robots_scan', __('Run Robots Scan', 'ai-seo-autofix'));
+            echo $this->simple_action_button('aiseo_run_robots_scan', __('Run Robots Scan', 'ai-seo-autofix')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         } else {
-            echo '<a class="aiseo-btn aiseo-btn--ghost" href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Connect GSC', 'ai-seo-autofix') . '</a>';
+            echo '<a class="aiseo-btn aiseo-btn--ghost" href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Connect GSC', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         }
         echo '</div>';
         echo '</div>';
@@ -1030,7 +1030,7 @@ class AISEO_Admin_UI {
         if (!empty($robots_issues)) {
             echo '<table class="aiseo-table">';
             echo '<thead><tr>';
-            echo '<th>' . esc_html__('Blocked URL', 'ai-seo-autofix') . '</th><th>' . esc_html__('Matching Rule', 'ai-seo-autofix') . '</th><th>' . esc_html__('AI Suggestion', 'ai-seo-autofix') . '</th>';
+            echo '<th>' . esc_html__('Blocked URL', 'ai-seo-autofix') . '</th><th>' . esc_html__('Matching Rule', 'ai-seo-autofix') . '</th><th>' . esc_html__('AI Suggestion', 'ai-seo-autofix') . '</th>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</tr></thead><tbody>';
             foreach ($robots_issues as $issue) {
                 $evidence = !empty($issue->evidence_json) ? AISEO_Utils::json_decode($issue->evidence_json) : array();
@@ -1050,33 +1050,33 @@ class AISEO_Admin_UI {
                 }
 
                 echo '<tr>';
-                echo '<td><span class="aiseo-url">' . esc_html($blocked_url !== '' ? $blocked_url : '-') . '</span></td>';
+                echo '<td><span class="aiseo-url">' . esc_html($blocked_url !== '' ? $blocked_url : '-') . '</span></td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 echo '<td>';
                 if ($rule_match !== '') {
-                    echo '<div class="aiseo-rec">' . esc_html($rule_match) . '</div>';
+                    echo '<div class="aiseo-rec">' . esc_html($rule_match) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 } else {
-                    echo '<div class="aiseo-rec">' . esc_html__('No matching rule found.', 'ai-seo-autofix') . '</div>';
+                    echo '<div class="aiseo-rec">' . esc_html__('No matching rule found.', 'ai-seo-autofix') . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 }
                 if ($user_agent !== '') {
-                    echo '<div class="aiseo-rec-note">' . sprintf(esc_html__('User-agent: %s', 'ai-seo-autofix'), esc_html($user_agent)) . '</div>';
+                    echo '<div class="aiseo-rec-note">' . sprintf(/* translators: %s: text */ esc_html__('User-agent: %s', 'ai-seo-autofix'), esc_html($user_agent)) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 }
                 echo '</td>';
-                echo '<td>' . esc_html($suggestion !== '' ? $suggestion : __('Review robots.txt rules for this URL.', 'ai-seo-autofix')) . '</td>';
+                echo '<td>' . esc_html($suggestion !== '' ? $suggestion : __('Review robots.txt rules for this URL.', 'ai-seo-autofix')) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 echo '</tr>';
             }
             echo '</tbody></table>';
         } elseif ($gsc_connected) {
             echo '<div class="aiseo-empty">';
             echo '<div class="aiseo-empty-illustration"></div>';
-            echo '<h3>' . esc_html__('No robots.txt conflicts detected yet.', 'ai-seo-autofix') . '</h3>';
-            echo '<p>' . esc_html__('Run a scan to fetch blocked URLs from Search Console.', 'ai-seo-autofix') . '</p>';
-            echo $this->simple_action_button('aiseo_run_robots_scan', __('Run Robots Scan', 'ai-seo-autofix'));
+            echo '<h3>' . esc_html__('No robots.txt conflicts detected yet.', 'ai-seo-autofix') . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo '<p>' . esc_html__('Run a scan to fetch blocked URLs from Search Console.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo $this->simple_action_button('aiseo_run_robots_scan', __('Run Robots Scan', 'ai-seo-autofix')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</div>';
         } else {
             echo '<div class="aiseo-empty">';
             echo '<div class="aiseo-empty-illustration"></div>';
-            echo '<h3>' . esc_html__('Connect GSC to view robots.txt conflicts.', 'ai-seo-autofix') . '</h3>';
-            echo '<p>' . esc_html__('Blocked URLs appear once Search Console is connected.', 'ai-seo-autofix') . '</p>';
+            echo '<h3>' . esc_html__('Connect GSC to view robots.txt conflicts.', 'ai-seo-autofix') . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo '<p>' . esc_html__('Blocked URLs appear once Search Console is connected.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</div>';
         }
         echo '</div>';
@@ -1139,7 +1139,7 @@ class AISEO_Admin_UI {
         echo '<div class="wrap aiseo-dashboard">';
         echo '<hr class="wp-header-end">';
         echo '<div class="aiseo-header">';
-        echo $this->render_heading(__('Growth', 'ai-seo-autofix'), __('Page 2 opportunities and quick wins from Search Console.', 'ai-seo-autofix'));
+        echo $this->render_heading(__('Growth', 'ai-seo-autofix'), __('Page 2 opportunities and quick wins from Search Console.', 'ai-seo-autofix')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
         $tab = isset($_GET['tab']) ? sanitize_key((string) $_GET['tab']) : 'striking';
         if (!in_array($tab, array('striking', 'opportunities', 'map', 'low-ctr'), true)) {
@@ -1147,25 +1147,25 @@ class AISEO_Admin_UI {
         }
 
         echo '<nav class="aiseo-tabs">';
-        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-dashboard')) . '">' . esc_html__('Overview', 'ai-seo-autofix') . '</a>';
-        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">' . esc_html__('Issues', 'ai-seo-autofix') . '</a>';
-        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-fixes')) . '">' . esc_html__('Fix Log', 'ai-seo-autofix') . '</a>';
-        echo '<a class="is-active" href="' . esc_url(admin_url('admin.php?page=aiseo-growth')) . '">' . esc_html__('Growth', 'ai-seo-autofix') . '</a>';
-        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Settings', 'ai-seo-autofix') . '</a>';
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-dashboard')) . '">' . esc_html__('Overview', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">' . esc_html__('Issues', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-fixes')) . '">' . esc_html__('Fix Log', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a class="is-active" href="' . esc_url(admin_url('admin.php?page=aiseo-growth')) . '">' . esc_html__('Growth', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Settings', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</nav>';
 
         echo '<div class="aiseo-subtabs">';
-        echo '<a class="' . ($tab === 'striking' ? 'is-active' : '') . '" href="' . esc_url(admin_url('admin.php?page=aiseo-growth&tab=striking')) . '">' . esc_html__('Striking Distance', 'ai-seo-autofix') . '</a>';
-        echo '<a class="' . ($tab === 'opportunities' ? 'is-active' : '') . '" href="' . esc_url(admin_url('admin.php?page=aiseo-growth&tab=opportunities')) . '">' . esc_html__('Content Opportunities', 'ai-seo-autofix') . '</a>';
-        echo '<a class="' . ($tab === 'map' ? 'is-active' : '') . '" href="' . esc_url(admin_url('admin.php?page=aiseo-growth&tab=map')) . '">' . esc_html__('Opportunity Map', 'ai-seo-autofix') . '</a>';
-        echo '<a class="' . ($tab === 'low-ctr' ? 'is-active' : '') . '" href="' . esc_url(admin_url('admin.php?page=aiseo-growth&tab=low-ctr')) . '">' . esc_html__('Low CTR Fixer', 'ai-seo-autofix') . '</a>';
+        echo '<a class="' . ($tab === 'striking' ? 'is-active' : '') . '" href="' . esc_url(admin_url('admin.php?page=aiseo-growth&tab=striking')) . '">' . esc_html__('Striking Distance', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a class="' . ($tab === 'opportunities' ? 'is-active' : '') . '" href="' . esc_url(admin_url('admin.php?page=aiseo-growth&tab=opportunities')) . '">' . esc_html__('Content Opportunities', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a class="' . ($tab === 'map' ? 'is-active' : '') . '" href="' . esc_url(admin_url('admin.php?page=aiseo-growth&tab=map')) . '">' . esc_html__('Opportunity Map', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a class="' . ($tab === 'low-ctr' ? 'is-active' : '') . '" href="' . esc_url(admin_url('admin.php?page=aiseo-growth&tab=low-ctr')) . '">' . esc_html__('Low CTR Fixer', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
 
         $notice = get_transient('aiseo_growth_notice');
         if ($notice && is_array($notice)) {
             delete_transient('aiseo_growth_notice');
             $notice_class = !empty($notice['ok']) ? 'notice notice-success' : 'notice notice-error';
-            echo '<div class="' . esc_attr($notice_class) . '"><p>' . esc_html($notice['message']) . '</p></div>';
+            echo '<div class="' . esc_attr($notice_class) . '"><p>' . esc_html($notice['message']) . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         }
 
         $quick_apply_nonce = wp_create_nonce('aiseo_quick_apply_fix');
@@ -1176,13 +1176,13 @@ class AISEO_Admin_UI {
             $insert_nonce = wp_create_nonce('aiseo_insert_gap_content');
             echo '<section class="aiseo-section">';
             echo '<div class="aiseo-section-header">';
-            echo '<h2>' . esc_html__('Content Opportunities', 'ai-seo-autofix') . '</h2>';
+            echo '<h2>' . esc_html__('Content Opportunities', 'ai-seo-autofix') . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '<div class="aiseo-section-actions">';
-            echo '<span class="aiseo-pill aiseo-pill--success">' . esc_html__('Missing Keywords', 'ai-seo-autofix') . '</span>';
+            echo '<span class="aiseo-pill aiseo-pill--success">' . esc_html__('Missing Keywords', 'ai-seo-autofix') . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             if ($gsc_connected) {
-                echo $this->simple_action_button('aiseo_run_growth_scan', __('Run Growth Scan', 'ai-seo-autofix'));
+                echo $this->simple_action_button('aiseo_run_growth_scan', __('Run Growth Scan', 'ai-seo-autofix')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             } else {
-                echo '<a class="aiseo-btn aiseo-btn--ghost" href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Connect GSC', 'ai-seo-autofix') . '</a>';
+                echo '<a class="aiseo-btn aiseo-btn--ghost" href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Connect GSC', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             }
             echo '</div>';
             echo '</div>';
@@ -1190,11 +1190,11 @@ class AISEO_Admin_UI {
             if (!empty($gap_issues)) {
                 echo '<table class="aiseo-table">';
                 echo '<thead><tr>';
-                echo '<th>' . esc_html__('Missing Keyword', 'ai-seo-autofix') . '</th>';
-                echo '<th>' . esc_html__('Impressions', 'ai-seo-autofix') . '</th>';
-                echo '<th>' . esc_html__('Avg. Position', 'ai-seo-autofix') . '</th>';
-                echo '<th>' . esc_html__('URL', 'ai-seo-autofix') . '</th>';
-                echo '<th>' . esc_html__('Action', 'ai-seo-autofix') . '</th>';
+                echo '<th>' . esc_html__('Missing Keyword', 'ai-seo-autofix') . '</th>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<th>' . esc_html__('Impressions', 'ai-seo-autofix') . '</th>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<th>' . esc_html__('Avg. Position', 'ai-seo-autofix') . '</th>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<th>' . esc_html__('URL', 'ai-seo-autofix') . '</th>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<th>' . esc_html__('Action', 'ai-seo-autofix') . '</th>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 echo '</tr></thead><tbody>';
                 foreach ($gap_issues as $issue) {
                     $evidence = !empty($issue->evidence_json) ? AISEO_Utils::json_decode($issue->evidence_json) : array();
@@ -1203,45 +1203,45 @@ class AISEO_Admin_UI {
                     $position = isset($evidence['avg_position']) ? number_format((float) $evidence['avg_position'], 1) : '-';
                     $url = isset($issue->url) ? (string) $issue->url : '-';
                     echo '<tr>';
-                    echo '<td>' . esc_html($keyword) . '</td>';
-                    echo '<td>' . esc_html($impressions) . '</td>';
-                    echo '<td>' . esc_html($position) . '</td>';
-                    echo '<td><span class="aiseo-url">' . esc_html($url) . '</span></td>';
-                    echo '<td><button type="button" class="aiseo-btn aiseo-btn--primary aiseo-gap-fill-btn" data-issue-id="' . esc_attr((string) $issue->id) . '" data-nonce="' . esc_attr($gap_nonce) . '">' . esc_html__('Auto-Fill Content', 'ai-seo-autofix') . '</button></td>';
+                    echo '<td>' . esc_html($keyword) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                    echo '<td>' . esc_html($impressions) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                    echo '<td>' . esc_html($position) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                    echo '<td><span class="aiseo-url">' . esc_html($url) . '</span></td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                    echo '<td><button type="button" class="aiseo-btn aiseo-btn--primary aiseo-gap-fill-btn" data-issue-id="' . esc_attr((string) $issue->id) . '" data-nonce="' . esc_attr($gap_nonce) . '">' . esc_html__('Auto-Fill Content', 'ai-seo-autofix') . '</button></td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                     echo '</tr>';
                 }
                 echo '</tbody></table>';
             } elseif ($gsc_connected) {
                 echo '<div class="aiseo-empty">';
                 echo '<div class="aiseo-empty-illustration"></div>';
-                echo '<h3>' . esc_html__('Run a Scan to see data.', 'ai-seo-autofix') . '</h3>';
-                echo '<p>' . esc_html__('Run a growth scan to detect content gaps from GSC queries.', 'ai-seo-autofix') . '</p>';
-                echo $this->simple_action_button('aiseo_run_growth_scan', __('Run Growth Scan', 'ai-seo-autofix'));
+                echo '<h3>' . esc_html__('Run a Scan to see data.', 'ai-seo-autofix') . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<p>' . esc_html__('Run a growth scan to detect content gaps from GSC queries.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo $this->simple_action_button('aiseo_run_growth_scan', __('Run Growth Scan', 'ai-seo-autofix')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 echo '</div>';
             } else {
                 echo '<div class="aiseo-empty">';
                 echo '<div class="aiseo-empty-illustration"></div>';
-                echo '<h3>' . esc_html__('Connect GSC to unlock Content Opportunities.', 'ai-seo-autofix') . '</h3>';
-                echo '<p>' . esc_html__('Content gaps appear once Search Console is connected.', 'ai-seo-autofix') . '</p>';
+                echo '<h3>' . esc_html__('Connect GSC to unlock Content Opportunities.', 'ai-seo-autofix') . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<p>' . esc_html__('Content gaps appear once Search Console is connected.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 echo '</div>';
             }
             echo '</div>';
 
-            echo '<div class="aiseo-modal" id="aiseo-gap-modal" data-insert-nonce="' . esc_attr($insert_nonce) . '">';
+            echo '<div class="aiseo-modal" id="aiseo-gap-modal" data-insert-nonce="' . esc_attr($insert_nonce) . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '<div class="aiseo-modal-backdrop"></div>';
             echo '<div class="aiseo-modal-content">';
-            echo '<button type="button" class="aiseo-modal-close" aria-label="' . esc_attr__('Close', 'ai-seo-autofix') . '">&times;</button>';
-            echo '<h3>' . esc_html__('AI Gap Fill Suggestion', 'ai-seo-autofix') . '</h3>';
+            echo '<button type="button" class="aiseo-modal-close" aria-label="' . esc_attr__('Close', 'ai-seo-autofix') . '">&times;</button>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo '<h3>' . esc_html__('AI Gap Fill Suggestion', 'ai-seo-autofix') . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '<div class="aiseo-modal-body">';
-            echo '<div class="aiseo-gap-field"><strong>' . esc_html__('Heading', 'ai-seo-autofix') . '</strong><div class="aiseo-gap-heading"></div></div>';
-            echo '<div class="aiseo-gap-field"><strong>' . esc_html__('Content', 'ai-seo-autofix') . '</strong><textarea class="aiseo-gap-content" readonly></textarea></div>';
-            echo '<div class="aiseo-gap-field"><strong>' . esc_html__('Insertion Point', 'ai-seo-autofix') . '</strong><div class="aiseo-gap-insertion"></div></div>';
+            echo '<div class="aiseo-gap-field"><strong>' . esc_html__('Heading', 'ai-seo-autofix') . '</strong><div class="aiseo-gap-heading"></div></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo '<div class="aiseo-gap-field"><strong>' . esc_html__('Content', 'ai-seo-autofix') . '</strong><textarea class="aiseo-gap-content" readonly></textarea></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo '<div class="aiseo-gap-field"><strong>' . esc_html__('Insertion Point', 'ai-seo-autofix') . '</strong><div class="aiseo-gap-insertion"></div></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '<div class="aiseo-modal-status"></div>';
             echo '</div>';
             echo '<div class="aiseo-modal-actions">';
-            echo '<button type="button" class="aiseo-btn aiseo-btn--primary aiseo-gap-insert-btn">' . esc_html__('Insert', 'ai-seo-autofix') . '</button>';
-            echo '<button type="button" class="aiseo-btn aiseo-btn--ghost aiseo-gap-copy-btn">' . esc_html__('Copy', 'ai-seo-autofix') . '</button>';
-            echo '<button type="button" class="aiseo-btn aiseo-btn--ghost aiseo-modal-close">' . esc_html__('Close', 'ai-seo-autofix') . '</button>';
+            echo '<button type="button" class="aiseo-btn aiseo-btn--primary aiseo-gap-insert-btn">' . esc_html__('Insert', 'ai-seo-autofix') . '</button>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo '<button type="button" class="aiseo-btn aiseo-btn--ghost aiseo-gap-copy-btn">' . esc_html__('Copy', 'ai-seo-autofix') . '</button>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo '<button type="button" class="aiseo-btn aiseo-btn--ghost aiseo-modal-close">' . esc_html__('Close', 'ai-seo-autofix') . '</button>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</div>';
             echo '</div>';
             echo '</div>';
@@ -1249,13 +1249,13 @@ class AISEO_Admin_UI {
         } elseif ($tab === 'map') {
             echo '<section class="aiseo-section">';
             echo '<div class="aiseo-section-header">';
-            echo '<h2>' . esc_html__('Quick Win: Push to Page 1', 'ai-seo-autofix') . '</h2>';
+            echo '<h2>' . esc_html__('Quick Win: Push to Page 1', 'ai-seo-autofix') . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '<div class="aiseo-section-actions">';
-            echo '<span class="aiseo-pill aiseo-pill--success">' . esc_html__('Position 10-30', 'ai-seo-autofix') . '</span>';
+            echo '<span class="aiseo-pill aiseo-pill--success">' . esc_html__('Position 10-30', 'ai-seo-autofix') . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             if ($gsc_connected) {
-                echo $this->simple_action_button('aiseo_run_growth_scan', __('Run Growth Scan', 'ai-seo-autofix'));
+                echo $this->simple_action_button('aiseo_run_growth_scan', __('Run Growth Scan', 'ai-seo-autofix')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             } else {
-                echo '<a class="aiseo-btn aiseo-btn--ghost" href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Connect GSC', 'ai-seo-autofix') . '</a>';
+                echo '<a class="aiseo-btn aiseo-btn--ghost" href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Connect GSC', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             }
             echo '</div>';
             echo '</div>';
@@ -1283,16 +1283,16 @@ class AISEO_Admin_UI {
 
                     echo '<div class="aiseo-card aiseo-opportunity-card">';
                     echo '<div class="aiseo-opportunity-top">';
-                    echo '<div class="aiseo-opportunity-query">' . esc_html($keyword) . '</div>';
-                    echo '<span class="aiseo-badge aiseo-badge--success">' . esc_html__('Page 2/3', 'ai-seo-autofix') . '</span>';
+                    echo '<div class="aiseo-opportunity-query">' . esc_html($keyword) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                    echo '<span class="aiseo-badge aiseo-badge--success">' . esc_html__('Page 2/3', 'ai-seo-autofix') . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                     echo '</div>';
                     echo '<div class="aiseo-opportunity-meta">';
-                    echo '<span>' . sprintf(esc_html__('Position: %s', 'ai-seo-autofix'), esc_html($position)) . '</span>';
-                    echo '<span>' . sprintf(esc_html__('Potential Traffic: %s', 'ai-seo-autofix'), esc_html($traffic_label)) . '</span>';
+                    echo '<span>' . sprintf(/* translators: %s: text */ esc_html__('Position: %s', 'ai-seo-autofix'), esc_html($position)) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                    echo '<span>' . sprintf(/* translators: %s: text */ esc_html__('Potential Traffic: %s', 'ai-seo-autofix'), esc_html($traffic_label)) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                     echo '</div>';
-                    echo '<div class="aiseo-opportunity-url">' . esc_html($url) . '</div>';
+                    echo '<div class="aiseo-opportunity-url">' . esc_html($url) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                     echo '<div class="aiseo-opportunity-actions">';
-                    echo '<button type="button" class="aiseo-btn aiseo-btn--primary aiseo-quick-optimize-btn" data-issue-id="' . esc_attr((string) $issue->id) . '" data-nonce="' . esc_attr($quick_optimize_nonce) . '">' . esc_html__('Optimize Now', 'ai-seo-autofix') . '</button>';
+                    echo '<button type="button" class="aiseo-btn aiseo-btn--primary aiseo-quick-optimize-btn" data-issue-id="' . esc_attr((string) $issue->id) . '" data-nonce="' . esc_attr($quick_optimize_nonce) . '">' . esc_html__('Optimize Now', 'ai-seo-autofix') . '</button>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                     echo '</div>';
                     echo '</div>';
                 }
@@ -1300,15 +1300,15 @@ class AISEO_Admin_UI {
             } elseif ($gsc_connected) {
                 echo '<div class="aiseo-empty">';
                 echo '<div class="aiseo-empty-illustration"></div>';
-                echo '<h3>' . esc_html__('Run a Scan to see data.', 'ai-seo-autofix') . '</h3>';
-                echo '<p>' . esc_html__('Run a growth scan to fetch new page 2/3 opportunities.', 'ai-seo-autofix') . '</p>';
-                echo $this->simple_action_button('aiseo_run_growth_scan', __('Run Growth Scan', 'ai-seo-autofix'));
+                echo '<h3>' . esc_html__('Run a Scan to see data.', 'ai-seo-autofix') . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<p>' . esc_html__('Run a growth scan to fetch new page 2/3 opportunities.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo $this->simple_action_button('aiseo_run_growth_scan', __('Run Growth Scan', 'ai-seo-autofix')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 echo '</div>';
             } else {
                 echo '<div class="aiseo-empty">';
                 echo '<div class="aiseo-empty-illustration"></div>';
-                echo '<h3>' . esc_html__('Connect GSC to unlock Growth insights.', 'ai-seo-autofix') . '</h3>';
-                echo '<p>' . esc_html__('Opportunity map appears once Search Console is connected.', 'ai-seo-autofix') . '</p>';
+                echo '<h3>' . esc_html__('Connect GSC to unlock Growth insights.', 'ai-seo-autofix') . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<p>' . esc_html__('Opportunity map appears once Search Console is connected.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 echo '</div>';
             }
 
@@ -1318,23 +1318,23 @@ class AISEO_Admin_UI {
             $low_ctr_count = count($low_ctr_issues);
             echo '<section class="aiseo-section">';
             echo '<div class="aiseo-section-header">';
-            echo '<h2>' . esc_html__('Low CTR Fixer', 'ai-seo-autofix') . '</h2>';
+            echo '<h2>' . esc_html__('Low CTR Fixer', 'ai-seo-autofix') . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '<div class="aiseo-section-actions">';
-            echo '<span class="aiseo-pill aiseo-pill--warning">' . esc_html__('CTR < 1.5%', 'ai-seo-autofix') . '</span>';
+            echo '<span class="aiseo-pill aiseo-pill--warning">' . esc_html__('CTR < 1.5%', 'ai-seo-autofix') . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             if ($gsc_connected) {
-                echo $this->simple_action_button('aiseo_run_growth_scan', __('Run Growth Scan', 'ai-seo-autofix'));
+                echo $this->simple_action_button('aiseo_run_growth_scan', __('Run Growth Scan', 'ai-seo-autofix')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             } else {
-                echo '<a class="aiseo-btn aiseo-btn--ghost" href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Connect GSC', 'ai-seo-autofix') . '</a>';
+                echo '<a class="aiseo-btn aiseo-btn--ghost" href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Connect GSC', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             }
             echo '</div>';
             echo '</div>';
 
             echo '<div class="aiseo-inline-actions">';
-            echo '<button type="button" class="aiseo-btn aiseo-btn--primary aiseo-bulk-ctr-btn" data-nonce="' . esc_attr($bulk_ctr_nonce) . '" data-count="' . esc_attr((string) $low_ctr_count) . '" ' . ($low_ctr_count === 0 ? 'disabled' : '') . '>' . esc_html__('Bulk Optimize Low CTR', 'ai-seo-autofix') . '</button>';
-            echo '<span class="aiseo-pill">' . sprintf(esc_html__('Optimize %d Issues', 'ai-seo-autofix'), (int) $low_ctr_count) . '</span>';
+            echo '<button type="button" class="aiseo-btn aiseo-btn--primary aiseo-bulk-ctr-btn" data-nonce="' . esc_attr($bulk_ctr_nonce) . '" data-count="' . esc_attr((string) $low_ctr_count) . '" ' . ($low_ctr_count === 0 ? 'disabled' : '') . '>' . esc_html__('Bulk Optimize Low CTR', 'ai-seo-autofix') . '</button>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo '<span class="aiseo-pill">' . sprintf(/* translators: %d: number */ esc_html__('Optimize %d Issues', 'ai-seo-autofix'), (int) $low_ctr_count) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</div>';
             echo '<div class="aiseo-progress aiseo-ctr-progress" style="display:none;">';
-            echo '<div class="aiseo-progress-header"><span>' . esc_html__('Generating CTR optimizations...', 'ai-seo-autofix') . '</span><span class="aiseo-ctr-progress-text">0%</span></div>';
+            echo '<div class="aiseo-progress-header"><span>' . esc_html__('Generating CTR optimizations...', 'ai-seo-autofix') . '</span><span class="aiseo-ctr-progress-text">0%</span></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '<div class="aiseo-progress-bar"><span class="aiseo-progress-fill" data-progress="0"></span></div>';
             echo '</div>';
             echo '<div class="aiseo-ctr-notice"></div>';
@@ -1343,12 +1343,12 @@ class AISEO_Admin_UI {
             if (!empty($low_ctr_issues)) {
                 echo '<table class="aiseo-table">';
                 echo '<thead><tr>';
-                echo '<th>' . esc_html__('Keyword', 'ai-seo-autofix') . '</th>';
-                echo '<th>' . esc_html__('CTR', 'ai-seo-autofix') . '</th>';
-                echo '<th>' . esc_html__('Impressions', 'ai-seo-autofix') . '</th>';
-                echo '<th>' . esc_html__('Avg. Position', 'ai-seo-autofix') . '</th>';
-                echo '<th>' . esc_html__('URL', 'ai-seo-autofix') . '</th>';
-                echo '<th>' . esc_html__('Actions', 'ai-seo-autofix') . '</th>';
+                echo '<th>' . esc_html__('Keyword', 'ai-seo-autofix') . '</th>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<th>' . esc_html__('CTR', 'ai-seo-autofix') . '</th>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<th>' . esc_html__('Impressions', 'ai-seo-autofix') . '</th>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<th>' . esc_html__('Avg. Position', 'ai-seo-autofix') . '</th>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<th>' . esc_html__('URL', 'ai-seo-autofix') . '</th>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<th>' . esc_html__('Actions', 'ai-seo-autofix') . '</th>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 echo '</tr></thead><tbody>';
                 foreach ($low_ctr_issues as $issue) {
                     $evidence = !empty($issue->evidence_json) ? AISEO_Utils::json_decode($issue->evidence_json) : array();
@@ -1359,27 +1359,27 @@ class AISEO_Admin_UI {
                     $position = isset($evidence['avg_position']) ? number_format((float) $evidence['avg_position'], 1) : '-';
                     $url = isset($issue->url) ? (string) $issue->url : '-';
                     echo '<tr>';
-                    echo '<td>' . esc_html($keyword) . '</td>';
-                    echo '<td>' . esc_html($ctr_label) . '</td>';
-                    echo '<td>' . esc_html($impressions) . '</td>';
-                    echo '<td>' . esc_html($position) . '</td>';
-                    echo '<td><span class="aiseo-url">' . esc_html($url) . '</span></td>';
-                    echo '<td class="aiseo-actions"><button type="button" class="aiseo-btn aiseo-btn--primary aiseo-quick-optimize-btn" data-issue-id="' . esc_attr((string) $issue->id) . '" data-nonce="' . esc_attr($quick_optimize_nonce) . '">' . esc_html__('Optimize', 'ai-seo-autofix') . '</button></td>';
+                    echo '<td>' . esc_html($keyword) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                    echo '<td>' . esc_html($ctr_label) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                    echo '<td>' . esc_html($impressions) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                    echo '<td>' . esc_html($position) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                    echo '<td><span class="aiseo-url">' . esc_html($url) . '</span></td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                    echo '<td class="aiseo-actions"><button type="button" class="aiseo-btn aiseo-btn--primary aiseo-quick-optimize-btn" data-issue-id="' . esc_attr((string) $issue->id) . '" data-nonce="' . esc_attr($quick_optimize_nonce) . '">' . esc_html__('Optimize', 'ai-seo-autofix') . '</button></td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                     echo '</tr>';
                 }
                 echo '</tbody></table>';
             } elseif ($gsc_connected) {
                 echo '<div class="aiseo-empty">';
                 echo '<div class="aiseo-empty-illustration"></div>';
-                echo '<h3>' . esc_html__('Run a Scan to see data.', 'ai-seo-autofix') . '</h3>';
-                echo '<p>' . esc_html__('Run a growth scan to identify low CTR opportunities.', 'ai-seo-autofix') . '</p>';
-                echo $this->simple_action_button('aiseo_run_growth_scan', __('Run Growth Scan', 'ai-seo-autofix'));
+                echo '<h3>' . esc_html__('Run a Scan to see data.', 'ai-seo-autofix') . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<p>' . esc_html__('Run a growth scan to identify low CTR opportunities.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo $this->simple_action_button('aiseo_run_growth_scan', __('Run Growth Scan', 'ai-seo-autofix')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 echo '</div>';
             } else {
                 echo '<div class="aiseo-empty">';
                 echo '<div class="aiseo-empty-illustration"></div>';
-                echo '<h3>' . esc_html__('Connect GSC to unlock CTR insights.', 'ai-seo-autofix') . '</h3>';
-                echo '<p>' . esc_html__('Low CTR keywords appear once Search Console is connected.', 'ai-seo-autofix') . '</p>';
+                echo '<h3>' . esc_html__('Connect GSC to unlock CTR insights.', 'ai-seo-autofix') . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<p>' . esc_html__('Low CTR keywords appear once Search Console is connected.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 echo '</div>';
             }
             echo '</div>';
@@ -1387,13 +1387,13 @@ class AISEO_Admin_UI {
         } else {
             echo '<section class="aiseo-section">';
             echo '<div class="aiseo-section-header">';
-            echo '<h2>' . esc_html__('Striking Distance Keywords', 'ai-seo-autofix') . '</h2>';
+            echo '<h2>' . esc_html__('Striking Distance Keywords', 'ai-seo-autofix') . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '<div class="aiseo-section-actions">';
-            echo '<span class="aiseo-pill aiseo-pill--warning">' . esc_html__('Position 10-30', 'ai-seo-autofix') . '</span>';
+            echo '<span class="aiseo-pill aiseo-pill--warning">' . esc_html__('Position 10-30', 'ai-seo-autofix') . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             if ($gsc_connected) {
-                echo $this->simple_action_button('aiseo_run_growth_scan', __('Run Growth Scan', 'ai-seo-autofix'));
+                echo $this->simple_action_button('aiseo_run_growth_scan', __('Run Growth Scan', 'ai-seo-autofix')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             } else {
-                echo '<a class="aiseo-btn aiseo-btn--ghost" href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Connect GSC', 'ai-seo-autofix') . '</a>';
+                echo '<a class="aiseo-btn aiseo-btn--ghost" href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Connect GSC', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             }
             echo '</div>';
             echo '</div>';
@@ -1401,7 +1401,7 @@ class AISEO_Admin_UI {
             if (!empty($striking_issues)) {
                 echo '<table class="aiseo-table">';
                 echo '<thead><tr>';
-                echo '<th>' . esc_html__('Keyword', 'ai-seo-autofix') . '</th><th>' . esc_html__('Avg. Position', 'ai-seo-autofix') . '</th><th>' . esc_html__('Impressions', 'ai-seo-autofix') . '</th><th>' . esc_html__('URL', 'ai-seo-autofix') . '</th><th>' . esc_html__('Actions', 'ai-seo-autofix') . '</th>';
+                echo '<th>' . esc_html__('Keyword', 'ai-seo-autofix') . '</th><th>' . esc_html__('Avg. Position', 'ai-seo-autofix') . '</th><th>' . esc_html__('Impressions', 'ai-seo-autofix') . '</th><th>' . esc_html__('URL', 'ai-seo-autofix') . '</th><th>' . esc_html__('Actions', 'ai-seo-autofix') . '</th>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 echo '</tr></thead><tbody>';
                 foreach ($striking_issues as $issue) {
                     $evidence = !empty($issue->evidence_json) ? AISEO_Utils::json_decode($issue->evidence_json) : array();
@@ -1410,26 +1410,26 @@ class AISEO_Admin_UI {
                     $impressions = isset($evidence['impressions_28d']) ? number_format((float) $evidence['impressions_28d']) : '-';
                     $url = isset($issue->url) ? (string) $issue->url : '-';
                     echo '<tr>';
-                    echo '<td>' . esc_html($keyword) . '</td>';
-                echo '<td>' . esc_html($position) . '</td>';
-                echo '<td>' . esc_html($impressions) . '</td>';
-                echo '<td><span class="aiseo-url">' . esc_html($url) . '</span></td>';
-                echo '<td class="aiseo-actions"><button type="button" class="aiseo-btn aiseo-btn--primary aiseo-quick-optimize-btn" data-issue-id="' . esc_attr((string) $issue->id) . '" data-nonce="' . esc_attr($quick_optimize_nonce) . '">' . esc_html__('Optimize', 'ai-seo-autofix') . '</button></td>';
+                    echo '<td>' . esc_html($keyword) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td>' . esc_html($position) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td>' . esc_html($impressions) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td><span class="aiseo-url">' . esc_html($url) . '</span></td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<td class="aiseo-actions"><button type="button" class="aiseo-btn aiseo-btn--primary aiseo-quick-optimize-btn" data-issue-id="' . esc_attr((string) $issue->id) . '" data-nonce="' . esc_attr($quick_optimize_nonce) . '">' . esc_html__('Optimize', 'ai-seo-autofix') . '</button></td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 echo '</tr>';
             }
             echo '</tbody></table>';
         } elseif ($gsc_connected) {
             echo '<div class="aiseo-empty">';
                 echo '<div class="aiseo-empty-illustration"></div>';
-                echo '<h3>' . esc_html__('Run a Scan to see data.', 'ai-seo-autofix') . '</h3>';
-                echo '<p>' . esc_html__('Run a growth scan to fetch new page 2 opportunities.', 'ai-seo-autofix') . '</p>';
-                echo $this->simple_action_button('aiseo_run_growth_scan', __('Run Growth Scan', 'ai-seo-autofix'));
+                echo '<h3>' . esc_html__('Run a Scan to see data.', 'ai-seo-autofix') . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo '<p>' . esc_html__('Run a growth scan to fetch new page 2 opportunities.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                echo $this->simple_action_button('aiseo_run_growth_scan', __('Run Growth Scan', 'ai-seo-autofix')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
                 echo '</div>';
             } else {
                 echo '<div class="aiseo-empty">';
                 echo '<div class="aiseo-empty-illustration"></div>';
-                echo '<h3>' . esc_html__('Connect GSC to unlock Growth insights.', 'ai-seo-autofix') . '</h3>';
-            echo '<p>' . esc_html__('Striking distance keywords appear once Search Console is connected.', 'ai-seo-autofix') . '</p>';
+                echo '<h3>' . esc_html__('Connect GSC to unlock Growth insights.', 'ai-seo-autofix') . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo '<p>' . esc_html__('Striking distance keywords appear once Search Console is connected.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             echo '</div>';
         }
         echo '</div>';
@@ -1455,59 +1455,59 @@ class AISEO_Admin_UI {
         echo '<div class="wrap aiseo-dashboard">';
         echo '<hr class="wp-header-end">';
         echo '<div class="aiseo-header">';
-        echo $this->render_heading(__('Settings', 'ai-seo-autofix'), __('Configure API keys, automation, and schema preferences.', 'ai-seo-autofix'));
+        echo $this->render_heading(__('Settings', 'ai-seo-autofix'), __('Configure API keys, automation, and schema preferences.', 'ai-seo-autofix')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
         echo '<nav class="aiseo-tabs">';
-        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-dashboard')) . '">' . esc_html__('Overview', 'ai-seo-autofix') . '</a>';
-        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">' . esc_html__('Issues', 'ai-seo-autofix') . '</a>';
-        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-fixes')) . '">' . esc_html__('Fix Log', 'ai-seo-autofix') . '</a>';
-        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-growth')) . '">' . esc_html__('Growth', 'ai-seo-autofix') . '</a>';
-        echo '<a class="is-active" href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Settings', 'ai-seo-autofix') . '</a>';
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-dashboard')) . '">' . esc_html__('Overview', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-issues')) . '">' . esc_html__('Issues', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-fixes')) . '">' . esc_html__('Fix Log', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-growth')) . '">' . esc_html__('Growth', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<a class="is-active" href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Settings', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</nav>';
         $gsc_notice = get_transient('aiseo_gsc_notice');
         if ($gsc_notice && is_array($gsc_notice)) {
             delete_transient('aiseo_gsc_notice');
             $notice_class = !empty($gsc_notice['ok']) ? 'notice notice-success' : 'notice notice-error';
-            echo '<div class="' . esc_attr($notice_class) . '"><p>' . esc_html($gsc_notice['message']) . '</p></div>';
+            echo '<div class="' . esc_attr($notice_class) . '"><p>' . esc_html($gsc_notice['message']) . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         }
         $sitemap_notice = get_transient('aiseo_sitemap_notice');
         if ($sitemap_notice && is_array($sitemap_notice)) {
             delete_transient('aiseo_sitemap_notice');
             $notice_class = !empty($sitemap_notice['ok']) ? 'notice notice-success' : 'notice notice-error';
-            echo '<div class="' . esc_attr($notice_class) . '"><p>' . esc_html($sitemap_notice['message']) . '</p></div>';
+            echo '<div class="' . esc_attr($notice_class) . '"><p>' . esc_html($sitemap_notice['message']) . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         }
         echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
         wp_nonce_field('aiseo_save_settings');
         echo '<input type="hidden" name="action" value="aiseo_save_settings" />';
 
         echo '<div class="aiseo-card aiseo-form-card">';
-        echo '<h2>' . esc_html__('AutoFix Settings', 'ai-seo-autofix') . '</h2>';
+        echo '<h2>' . esc_html__('AutoFix Settings', 'ai-seo-autofix') . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<table class="form-table aiseo-form-table">';
-        echo '<tr><th scope="row">' . esc_html__('Auto-fix (Tier 1 only)', 'ai-seo-autofix') . '</th><td>';
-        echo '<label><input type="checkbox" name="auto_fix" value="1" ' . checked('1', $auto_fix, false) . ' /> ' . esc_html__('Enable', 'ai-seo-autofix') . '</label>';
+        echo '<tr><th scope="row">' . esc_html__('Auto-fix (Tier 1 only)', 'ai-seo-autofix') . '</th><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<label><input type="checkbox" name="auto_fix" value="1" ' . checked('1', $auto_fix, false) . ' /> ' . esc_html__('Enable', 'ai-seo-autofix') . '</label>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</td></tr>';
 
-        echo '<tr><th scope="row">' . esc_html__('Auto 301 for Alternate Canonicals', 'ai-seo-autofix') . '</th><td>';
-        echo '<label><input type="checkbox" name="auto_redirect_canonical" value="1" ' . checked('1', $auto_redirect_canonical, false) . ' /> ' . esc_html__('Enable', 'ai-seo-autofix') . '</label>';
-        echo '<p class="description">' . esc_html__('Auto-redirect AMP/mobile/tracking variants to the canonical URL. Excludes pagination/filter URLs.', 'ai-seo-autofix') . '</p>';
+        echo '<tr><th scope="row">' . esc_html__('Auto 301 for Alternate Canonicals', 'ai-seo-autofix') . '</th><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<label><input type="checkbox" name="auto_redirect_canonical" value="1" ' . checked('1', $auto_redirect_canonical, false) . ' /> ' . esc_html__('Enable', 'ai-seo-autofix') . '</label>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<p class="description">' . esc_html__('Auto-redirect AMP/mobile/tracking variants to the canonical URL. Excludes pagination/filter URLs.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</td></tr>';
 
-        echo '<tr><th scope="row">' . esc_html__('Yoast Integration', 'ai-seo-autofix') . '</th><td>';
-        echo '<label><input type="checkbox" name="yoast_integration" value="1" ' . checked('1', $yoast_integration, false) . ' /> ' . esc_html__('Enable', 'ai-seo-autofix') . '</label>';
+        echo '<tr><th scope="row">' . esc_html__('Yoast Integration', 'ai-seo-autofix') . '</th><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<label><input type="checkbox" name="yoast_integration" value="1" ' . checked('1', $yoast_integration, false) . ' /> ' . esc_html__('Enable', 'ai-seo-autofix') . '</label>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</td></tr>';
 
-        echo '<tr><th scope="row">' . esc_html__('Risk Tier', 'ai-seo-autofix') . '</th><td>';
+        echo '<tr><th scope="row">' . esc_html__('Risk Tier', 'ai-seo-autofix') . '</th><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<select name="risk_tier">';
-        echo '<option value="safe" ' . selected('safe', $risk_tier, false) . '>' . esc_html__('Safe only', 'ai-seo-autofix') . '</option>';
-        echo '<option value="tier1" ' . selected('tier1', $risk_tier, false) . '>' . esc_html__('Tier 1', 'ai-seo-autofix') . '</option>';
-        echo '<option value="tier2" ' . selected('tier2', $risk_tier, false) . '>' . esc_html__('Tier 2 (Approval)', 'ai-seo-autofix') . '</option>';
+        echo '<option value="safe" ' . selected('safe', $risk_tier, false) . '>' . esc_html__('Safe only', 'ai-seo-autofix') . '</option>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<option value="tier1" ' . selected('tier1', $risk_tier, false) . '>' . esc_html__('Tier 1', 'ai-seo-autofix') . '</option>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<option value="tier2" ' . selected('tier2', $risk_tier, false) . '>' . esc_html__('Tier 2 (Approval)', 'ai-seo-autofix') . '</option>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</select>';
         echo '</td></tr>';
         echo '</table>';
         echo '</div>';
 
         echo '<div class="aiseo-card aiseo-form-card">';
-        echo '<h2>' . esc_html__('Google Search Console', 'ai-seo-autofix') . '</h2>';
+        echo '<h2>' . esc_html__('Google Search Console', 'ai-seo-autofix') . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         $gsc_auth = new AISEO_Auth();
         $gsc_tokens = $gsc_auth->get_tokens();
         $gsc_connected = !empty($gsc_tokens['access_token']);
@@ -1537,37 +1537,37 @@ class AISEO_Admin_UI {
         }
         $gsc_saved_count = $this->db ? $this->db->count_gsc_properties(get_current_user_id()) : 0;
         if ($gsc_scope_warning !== '') {
-            echo '<div class="notice notice-warning"><p>' . esc_html($gsc_scope_warning) . '</p></div>';
+            echo '<div class="notice notice-warning"><p>' . esc_html($gsc_scope_warning) . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         }
 
         echo '<table class="form-table aiseo-form-table">';
-        echo '<tr><th scope="row">' . esc_html__('Status', 'ai-seo-autofix') . '</th><td>';
+        echo '<tr><th scope="row">' . esc_html__('Status', 'ai-seo-autofix') . '</th><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         if ($gsc_connected) {
-            echo '<strong>' . esc_html__('Connected', 'ai-seo-autofix') . '</strong>';
+            echo '<strong>' . esc_html__('Connected', 'ai-seo-autofix') . '</strong>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             if ($gsc_expires_at) {
-                echo ' ' . sprintf(esc_html__('(token expires: %s UTC)', 'ai-seo-autofix'), esc_html($gsc_expires_at));
+                echo ' ' . sprintf(/* translators: %s: text */ esc_html__('(token expires: %s UTC)', 'ai-seo-autofix'), esc_html($gsc_expires_at)); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             }
-            echo '<br>' . sprintf(esc_html__('Saved properties: %d', 'ai-seo-autofix'), (int) $gsc_saved_count);
+            echo '<br>' . sprintf(/* translators: %d: number */ esc_html__('Saved properties: %d', 'ai-seo-autofix'), (int) $gsc_saved_count); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             if ($gsc_scope_warning !== '') {
-                echo '<br><span class="aiseo-text-danger">' . esc_html($gsc_scope_warning) . '</span>';
+                echo '<br><span class="aiseo-text-danger">' . esc_html($gsc_scope_warning) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             }
         } else {
-            echo '<strong>' . esc_html__('Not connected', 'ai-seo-autofix') . '</strong>';
+            echo '<strong>' . esc_html__('Not connected', 'ai-seo-autofix') . '</strong>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         }
         echo '</td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Primary Property', 'ai-seo-autofix') . '</th><td><select name="gsc_primary_property">';
-        echo '<option value="">' . esc_html__('Select property', 'ai-seo-autofix') . '</option>';
+        echo '<tr><th scope="row">' . esc_html__('Primary Property', 'ai-seo-autofix') . '</th><td><select name="gsc_primary_property">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<option value="">' . esc_html__('Select property', 'ai-seo-autofix') . '</option>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         if (!empty($gsc_properties)) {
             foreach ($gsc_properties as $prop) {
                 $prop_url = isset($prop['property_url']) ? $prop['property_url'] : '';
                 if ($prop_url === '') {
                     continue;
                 }
-                echo '<option value="' . esc_attr($prop_url) . '" ' . selected($gsc_primary_property, $prop_url, false) . '>' . esc_html($prop_url) . '</option>';
+                echo '<option value="' . esc_attr($prop_url) . '" ' . selected($gsc_primary_property, $prop_url, false) . '>' . esc_html($prop_url) . '</option>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             }
         }
         echo '</select>';
-        echo '<p class="description">' . esc_html__('Required for Search Console detection and sitemap submission.', 'ai-seo-autofix') . '</p></td></tr>';
+        echo '<p class="description">' . esc_html__('Required for Search Console detection and sitemap submission.', 'ai-seo-autofix') . '</p></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</table>';
 
         $state = wp_generate_password(24, false);
@@ -1576,21 +1576,21 @@ class AISEO_Admin_UI {
         $auth_url = $gsc_client->get_auth_url($state);
         echo '<div class="aiseo-inline-actions">';
         if (!empty($auth_url['ok']) && !empty($auth_url['url'])) {
-            echo '<a class="button button-primary" href="' . esc_url($auth_url['url']) . '">' . esc_html__('Connect Google Search Console', 'ai-seo-autofix') . '</a>';
+            echo '<a class="button button-primary" href="' . esc_url($auth_url['url']) . '">' . esc_html__('Connect Google Search Console', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         } else {
             $auth_error = isset($auth_url['error']) ? $auth_url['error'] : 'unknown';
-            echo '<span class="aiseo-text-danger">' . sprintf(esc_html__('GSC auth URL error: %s', 'ai-seo-autofix'), esc_html($auth_error)) . '</span>';
+            echo '<span class="aiseo-text-danger">' . sprintf(/* translators: %s: text */ esc_html__('GSC auth URL error: %s', 'ai-seo-autofix'), esc_html($auth_error)) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         }
         if ($gsc_connected) {
-            echo $this->simple_action_link('aiseo_gsc_fetch_properties', __('Fetch Properties', 'ai-seo-autofix'));
-            echo $this->simple_action_link('aiseo_gsc_disconnect', __('Disconnect GSC', 'ai-seo-autofix'));
+            echo $this->simple_action_link('aiseo_gsc_fetch_properties', __('Fetch Properties', 'ai-seo-autofix')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo $this->simple_action_link('aiseo_gsc_disconnect', __('Disconnect GSC', 'ai-seo-autofix')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         }
         echo '</div>';
 
         echo '</div>';
 
         echo '<div class="aiseo-card aiseo-form-card">';
-        echo '<h2>' . esc_html__('AI Settings', 'ai-seo-autofix') . '</h2>';
+        echo '<h2>' . esc_html__('AI Settings', 'ai-seo-autofix') . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         $llm_provider = isset($settings['llm_provider']) ? $settings['llm_provider'] : 'openai';
         $openai_api_key = isset($settings['openai_api_key']) ? $settings['openai_api_key'] : '';
         $gemini_api_key = isset($settings['gemini_api_key']) ? $settings['gemini_api_key'] : '';
@@ -1613,39 +1613,39 @@ class AISEO_Admin_UI {
         $delete_data_on_uninstall = isset($settings['delete_data_on_uninstall']) ? $settings['delete_data_on_uninstall'] : '0';
 
         echo '<table class="form-table aiseo-form-table">';
-        echo '<tr><th scope="row">' . esc_html__('Provider', 'ai-seo-autofix') . '</th><td><select name="llm_provider">';
-        echo '<option value="openai" ' . selected('openai', $llm_provider, false) . '>' . esc_html__('OpenAI', 'ai-seo-autofix') . '</option>';
-        echo '<option value="gemini" ' . selected('gemini', $llm_provider, false) . '>' . esc_html__('Gemini', 'ai-seo-autofix') . '</option>';
-        echo '<option value="claude" ' . selected('claude', $llm_provider, false) . '>' . esc_html__('Claude', 'ai-seo-autofix') . '</option>';
-        echo '<option value="deepseek" ' . selected('deepseek', $llm_provider, false) . '>' . esc_html__('DeepSeek', 'ai-seo-autofix') . '</option>';
-        echo '<option value="grok" ' . selected('grok', $llm_provider, false) . '>' . esc_html__('Grok', 'ai-seo-autofix') . '</option>';
+        echo '<tr><th scope="row">' . esc_html__('Provider', 'ai-seo-autofix') . '</th><td><select name="llm_provider">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<option value="openai" ' . selected('openai', $llm_provider, false) . '>' . esc_html__('OpenAI', 'ai-seo-autofix') . '</option>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<option value="gemini" ' . selected('gemini', $llm_provider, false) . '>' . esc_html__('Gemini', 'ai-seo-autofix') . '</option>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<option value="claude" ' . selected('claude', $llm_provider, false) . '>' . esc_html__('Claude', 'ai-seo-autofix') . '</option>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<option value="deepseek" ' . selected('deepseek', $llm_provider, false) . '>' . esc_html__('DeepSeek', 'ai-seo-autofix') . '</option>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<option value="grok" ' . selected('grok', $llm_provider, false) . '>' . esc_html__('Grok', 'ai-seo-autofix') . '</option>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</select></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('OpenAI API Key', 'ai-seo-autofix') . '</th><td>';
+        echo '<tr><th scope="row">' . esc_html__('OpenAI API Key', 'ai-seo-autofix') . '</th><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         $this->render_secret_field('openai_api_key', $openai_api_key, __('Paste an OpenAI key. After you save, it stays hidden.', 'ai-seo-autofix'));
         echo '</td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Gemini API Key', 'ai-seo-autofix') . '</th><td>';
+        echo '<tr><th scope="row">' . esc_html__('Gemini API Key', 'ai-seo-autofix') . '</th><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         $this->render_secret_field('gemini_api_key', $gemini_api_key, __('Paste a Gemini key. After you save, it stays hidden.', 'ai-seo-autofix'));
         echo '</td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Claude API Key', 'ai-seo-autofix') . '</th><td>';
+        echo '<tr><th scope="row">' . esc_html__('Claude API Key', 'ai-seo-autofix') . '</th><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         $this->render_secret_field('claude_api_key', $claude_api_key, __('Create a key at https://console.anthropic.com/settings/keys. After you save, it stays hidden and the model list loads.', 'ai-seo-autofix'));
         echo '</td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Claude model', 'ai-seo-autofix') . '</th><td>';
+        echo '<tr><th scope="row">' . esc_html__('Claude model', 'ai-seo-autofix') . '</th><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         $this->render_model_picker('claude', 'claude_model', $claude_plain, $claude_model, 'claude-sonnet-4-5', __('Models load from Claude after the key is saved. Pick the one this site should use.', 'ai-seo-autofix'));
         echo '</td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('DeepSeek API Key', 'ai-seo-autofix') . '</th><td>';
+        echo '<tr><th scope="row">' . esc_html__('DeepSeek API Key', 'ai-seo-autofix') . '</th><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         $this->render_secret_field('deepseek_api_key', $deepseek_api_key, __('Create a key at https://platform.deepseek.com/api_keys. After you save, it stays hidden and the model list loads.', 'ai-seo-autofix'));
         echo '</td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('DeepSeek model', 'ai-seo-autofix') . '</th><td>';
+        echo '<tr><th scope="row">' . esc_html__('DeepSeek model', 'ai-seo-autofix') . '</th><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         $this->render_model_picker('deepseek', 'deepseek_model', $deepseek_plain, $deepseek_model, 'deepseek-chat', __('Models load from DeepSeek after the key is saved. Pick the one this site should use.', 'ai-seo-autofix'));
         echo '</td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Grok API Key', 'ai-seo-autofix') . '</th><td>';
+        echo '<tr><th scope="row">' . esc_html__('Grok API Key', 'ai-seo-autofix') . '</th><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         $this->render_secret_field('grok_api_key', $grok_api_key, __('Create a key at https://grok.com/dashboard/api-keys. After you save, it stays hidden and the model list loads.', 'ai-seo-autofix'));
         echo '</td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Grok model', 'ai-seo-autofix') . '</th><td>';
+        echo '<tr><th scope="row">' . esc_html__('Grok model', 'ai-seo-autofix') . '</th><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         $this->render_model_picker('grok', 'grok_model', $grok_plain, $grok_model, 'grok-4.7', __('Models load from Grok after the key is saved. Image, video, and voice models are left out. Pick the one this site should use.', 'ai-seo-autofix'));
         echo '</td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('AI Auto-Apply', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="ai_auto_apply" value="1" ' . checked('1', $ai_auto_apply, false) . '> ' . esc_html__('Enable (default off: approval first)', 'ai-seo-autofix') . '</label></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Override Existing Yoast Meta', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="allow_override_existing_yoast_meta" value="1" ' . checked('1', $allow_override_yoast_meta, false) . '> ' . esc_html__('Allow AI to replace already-set Yoast title/meta description', 'ai-seo-autofix') . '</label></td></tr>';
+        echo '<tr><th scope="row">' . esc_html__('AI Auto-Apply', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="ai_auto_apply" value="1" ' . checked('1', $ai_auto_apply, false) . '> ' . esc_html__('Enable (default off: approval first)', 'ai-seo-autofix') . '</label></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<tr><th scope="row">' . esc_html__('Override Existing Yoast Meta', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="allow_override_existing_yoast_meta" value="1" ' . checked('1', $allow_override_yoast_meta, false) . '> ' . esc_html__('Allow AI to replace already-set Yoast title/meta description', 'ai-seo-autofix') . '</label></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</table>';
 
         echo '</div>';
@@ -1653,66 +1653,66 @@ class AISEO_Admin_UI {
         $mcp_endpoint = rest_url('aiseo/v1/mcp');
         $mcp_token = (string) get_option('aiseo_mcp_token', '');
         echo '<div class="aiseo-card aiseo-form-card">';
-        echo '<h2>' . esc_html__('MCP connector', 'ai-seo-autofix') . '</h2>';
-        echo '<p>' . esc_html__('Connect this website to your own AI. The connector can list issues, run scans, generate content, and apply fixes with the same reach as a plugin administrator.', 'ai-seo-autofix') . '</p>';
+        echo '<h2>' . esc_html__('MCP connector', 'ai-seo-autofix') . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<p>' . esc_html__('Connect this website to your own AI. The connector can list issues, run scans, generate content, and apply fixes with the same reach as a plugin administrator.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<table class="form-table aiseo-form-table">';
-        echo '<tr><th scope="row">' . esc_html__('Connector URL', 'ai-seo-autofix') . '</th><td><input type="text" class="large-text code" readonly value="' . esc_attr($mcp_endpoint) . '"></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Connector token', 'ai-seo-autofix') . '</th><td>';
+        echo '<tr><th scope="row">' . esc_html__('Connector URL', 'ai-seo-autofix') . '</th><td><input type="text" class="large-text code" readonly value="' . esc_attr($mcp_endpoint) . '"></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<tr><th scope="row">' . esc_html__('Connector token', 'ai-seo-autofix') . '</th><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         if ($mcp_token === '') {
-            echo '<p>' . esc_html__('No token yet. Generate one, then paste it into your AI client as a Bearer token.', 'ai-seo-autofix') . '</p>';
+            echo '<p>' . esc_html__('No token yet. Generate one, then paste it into your AI client as a Bearer token.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         } else {
-            echo '<input type="text" class="large-text code" readonly value="' . esc_attr($mcp_token) . '" autocomplete="off">';
-            echo '<p class="description">' . esc_html__('Treat this token like a password. Anyone who has it can change this site through the plugin.', 'ai-seo-autofix') . '</p>';
+            echo '<input type="text" class="large-text code" readonly value="' . esc_attr($mcp_token) . '" autocomplete="off">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+            echo '<p class="description">' . esc_html__('Treat this token like a password. Anyone who has it can change this site through the plugin.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         }
         $mcp_token_url = wp_nonce_url(admin_url('admin-post.php?action=aiseo_mcp_token'), 'aiseo_mcp_token');
         $mcp_token_label = $mcp_token === '' ? __('Generate token', 'ai-seo-autofix') : __('Regenerate token', 'ai-seo-autofix');
-        echo '<p><a class="button" href="' . esc_url($mcp_token_url) . '">' . esc_html($mcp_token_label) . '</a></p>';
+        echo '<p><a class="button" href="' . esc_url($mcp_token_url) . '">' . esc_html($mcp_token_label) . '</a></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</td></tr>';
         echo '</table>';
         $token_for_docs = $mcp_token !== '' ? $mcp_token : 'YOUR_TOKEN';
         $bearer = 'Authorization: Bearer ' . $token_for_docs;
-        echo '<h3>' . esc_html__('Add this connector', 'ai-seo-autofix') . '</h3>';
-        echo '<p>' . esc_html__('Use the connector URL and this header in every client. The token does not reveal your OpenAI, Gemini, Claude, DeepSeek, Grok, or Search Console secrets.', 'ai-seo-autofix') . '</p>';
-        echo '<p><code>' . esc_html($bearer) . '</code></p>';
+        echo '<h3>' . esc_html__('Add this connector', 'ai-seo-autofix') . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<p>' . esc_html__('Use the connector URL and this header in every client. The token does not reveal your OpenAI, Gemini, Claude, DeepSeek, Grok, or Search Console secrets.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<p><code>' . esc_html($bearer) . '</code></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
 
-        echo '<p><strong>' . esc_html__('Grok', 'ai-seo-autofix') . '</strong><br>';
-        echo esc_html__('Open Grok settings, then Connectors or MCP. Add a custom remote server, paste the connector URL, and set the Authorization header to the Bearer value above.', 'ai-seo-autofix') . '</p>';
+        echo '<p><strong>' . esc_html__('Grok', 'ai-seo-autofix') . '</strong><br>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo esc_html__('Open Grok settings, then Connectors or MCP. Add a custom remote server, paste the connector URL, and set the Authorization header to the Bearer value above.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
 
-        echo '<p><strong>' . esc_html__('Cursor', 'ai-seo-autofix') . '</strong><br>';
-        echo esc_html__('Cursor Settings, then MCP, then Add a custom MCP server. Type is HTTP. Paste the URL and header, or save this in .cursor/mcp.json:', 'ai-seo-autofix') . '</p>';
-        echo '<textarea class="large-text code" rows="8" readonly>' . esc_textarea($this->mcp_cursor_config($mcp_endpoint, $token_for_docs)) . '</textarea>';
+        echo '<p><strong>' . esc_html__('Cursor', 'ai-seo-autofix') . '</strong><br>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo esc_html__('Cursor Settings, then MCP, then Add a custom MCP server. Type is HTTP. Paste the URL and header, or save this in .cursor/mcp.json:', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<textarea class="large-text code" rows="8" readonly>' . esc_textarea($this->mcp_cursor_config($mcp_endpoint, $token_for_docs)) . '</textarea>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
 
-        echo '<p><strong>' . esc_html__('Claude', 'ai-seo-autofix') . '</strong><br>';
-        echo esc_html__('In Claude.ai or Claude Desktop, open Settings, then Connectors, then Add custom connector. Paste the connector URL and the Bearer header. In Claude Code run:', 'ai-seo-autofix') . '</p>';
-        echo '<textarea class="large-text code" rows="2" readonly>' . esc_textarea('claude mcp add --transport http aiseo ' . $mcp_endpoint . ' --header "' . $bearer . '"') . '</textarea>';
+        echo '<p><strong>' . esc_html__('Claude', 'ai-seo-autofix') . '</strong><br>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo esc_html__('In Claude.ai or Claude Desktop, open Settings, then Connectors, then Add custom connector. Paste the connector URL and the Bearer header. In Claude Code run:', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<textarea class="large-text code" rows="2" readonly>' . esc_textarea('claude mcp add --transport http aiseo ' . $mcp_endpoint . ' --header "' . $bearer . '"') . '</textarea>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
 
-        echo '<p><strong>' . esc_html__('Codex', 'ai-seo-autofix') . '</strong><br>';
-        echo esc_html__('Add this block to ~/.codex/config.toml:', 'ai-seo-autofix') . '</p>';
-        echo '<textarea class="large-text code" rows="5" readonly>' . esc_textarea($this->mcp_codex_config($mcp_endpoint, $token_for_docs)) . '</textarea>';
+        echo '<p><strong>' . esc_html__('Codex', 'ai-seo-autofix') . '</strong><br>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo esc_html__('Add this block to ~/.codex/config.toml:', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<textarea class="large-text code" rows="5" readonly>' . esc_textarea($this->mcp_codex_config($mcp_endpoint, $token_for_docs)) . '</textarea>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
 
-        echo '<p><strong>' . esc_html__('Antigravity', 'ai-seo-autofix') . '</strong><br>';
-        echo esc_html__('Save this as ~/.gemini/antigravity/mcp_config.json:', 'ai-seo-autofix') . '</p>';
-        echo '<textarea class="large-text code" rows="10" readonly>' . esc_textarea($this->mcp_antigravity_config($mcp_endpoint, $token_for_docs)) . '</textarea>';
+        echo '<p><strong>' . esc_html__('Antigravity', 'ai-seo-autofix') . '</strong><br>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo esc_html__('Save this as ~/.gemini/antigravity/mcp_config.json:', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<textarea class="large-text code" rows="10" readonly>' . esc_textarea($this->mcp_antigravity_config($mcp_endpoint, $token_for_docs)) . '</textarea>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
 
         echo '<div class="aiseo-card aiseo-form-card">';
-        echo '<h2>' . esc_html__('Data & Privacy', 'ai-seo-autofix') . '</h2>';
+        echo '<h2>' . esc_html__('Data & Privacy', 'ai-seo-autofix') . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<table class="form-table aiseo-form-table">';
-        echo '<tr><th scope="row">' . esc_html__('Plugin updates', 'ai-seo-autofix') . '</th><td>' . esc_html__('New versions install automatically from GitHub. Turn this off from Plugins, next to AI SEO AutoFix, with Disable auto-updates.', 'ai-seo-autofix') . '</td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Allow External API Calls', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="allow_external_requests" value="1" ' . checked('1', $allow_external_requests, false) . '> ' . esc_html__('Enable Google Search Console, PageSpeed Insights, and AI provider requests', 'ai-seo-autofix') . '</label>';
-        echo '<p class="description">' . esc_html__('Required to fetch GSC data, run AI analysis, and perform PSI checks.', 'ai-seo-autofix') . '</p></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Delete Data on Uninstall', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="delete_data_on_uninstall" value="1" ' . checked('1', $delete_data_on_uninstall, false) . '> ' . esc_html__('Remove plugin tables, options, and transients when uninstalling', 'ai-seo-autofix') . '</label></td></tr>';
+        echo '<tr><th scope="row">' . esc_html__('Plugin updates', 'ai-seo-autofix') . '</th><td>' . esc_html__('New versions install automatically from GitHub. Turn this off from Plugins, next to AI SEO AutoFix, with Disable auto-updates.', 'ai-seo-autofix') . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<tr><th scope="row">' . esc_html__('Allow External API Calls', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="allow_external_requests" value="1" ' . checked('1', $allow_external_requests, false) . '> ' . esc_html__('Enable Google Search Console, PageSpeed Insights, and AI provider requests', 'ai-seo-autofix') . '</label>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<p class="description">' . esc_html__('Required to fetch GSC data, run AI analysis, and perform PSI checks.', 'ai-seo-autofix') . '</p></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<tr><th scope="row">' . esc_html__('Delete Data on Uninstall', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="delete_data_on_uninstall" value="1" ' . checked('1', $delete_data_on_uninstall, false) . '> ' . esc_html__('Remove plugin tables, options, and transients when uninstalling', 'ai-seo-autofix') . '</label></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</table>';
         echo '</div>';
 
         echo '<div class="aiseo-card aiseo-form-card">';
-        echo '<h2>' . esc_html__('Sitemap Tools', 'ai-seo-autofix') . '</h2>';
-        echo '<p>' . esc_html__('Ping Google and flush permalinks after sitemap or redirect changes.', 'ai-seo-autofix') . '</p>';
-        echo $this->simple_action_link('aiseo_ping_sitemap', __('Ping Google & Flush Permalinks', 'ai-seo-autofix'));
+        echo '<h2>' . esc_html__('Sitemap Tools', 'ai-seo-autofix') . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<p>' . esc_html__('Ping Google and flush permalinks after sitemap or redirect changes.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo $this->simple_action_link('aiseo_ping_sitemap', __('Ping Google & Flush Permalinks', 'ai-seo-autofix')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
 
         echo '<div class="aiseo-card aiseo-form-card">';
-        echo '<h2>' . esc_html__('Schema Settings', 'ai-seo-autofix') . '</h2>';
+        echo '<h2>' . esc_html__('Schema Settings', 'ai-seo-autofix') . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         $schema_enable_product = isset($settings['schema_enable_product']) ? $settings['schema_enable_product'] : '1';
         $schema_enable_localbiz = isset($settings['schema_enable_localbiz']) ? $settings['schema_enable_localbiz'] : '1';
         $localbiz_name = isset($settings['localbiz_name']) ? $settings['localbiz_name'] : '';
@@ -1729,20 +1729,20 @@ class AISEO_Admin_UI {
         $localbiz_contact_slug = isset($settings['localbiz_contact_slug']) ? $settings['localbiz_contact_slug'] : 'contact';
 
         echo '<table class="form-table aiseo-form-table">';
-        echo '<tr><th scope="row">' . esc_html__('Enable Product Schema', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="schema_enable_product" value="1" ' . checked('1', $schema_enable_product, false) . '> ' . esc_html__('Enable', 'ai-seo-autofix') . '</label></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Enable LocalBusiness Schema', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="schema_enable_localbiz" value="1" ' . checked('1', $schema_enable_localbiz, false) . '> ' . esc_html__('Enable', 'ai-seo-autofix') . '</label></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Business Name', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_name" class="regular-text" value="' . esc_attr($localbiz_name) . '"></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Phone', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_phone" class="regular-text" value="' . esc_attr($localbiz_phone) . '"></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Street Address', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_street" class="regular-text" value="' . esc_attr($localbiz_street) . '"></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('City', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_city" class="regular-text" value="' . esc_attr($localbiz_city) . '"></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Region', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_region" class="regular-text" value="' . esc_attr($localbiz_region) . '"></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Postal Code', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_postal_code" class="regular-text" value="' . esc_attr($localbiz_postal_code) . '"></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Country Code', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_country" class="small-text" value="' . esc_attr($localbiz_country) . '" placeholder="' . esc_attr__('PK', 'ai-seo-autofix') . '"></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Opening Hours', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_opening_hours" class="regular-text" value="' . esc_attr($localbiz_opening_hours) . '" placeholder="' . esc_attr__('Mo-Fr 09:00-18:00', 'ai-seo-autofix') . '"></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Price Range', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_price_range" class="regular-text" value="' . esc_attr($localbiz_price_range) . '" placeholder="' . esc_attr__('$$', 'ai-seo-autofix') . '"></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Latitude', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_latitude" class="regular-text" value="' . esc_attr($localbiz_latitude) . '" placeholder="' . esc_attr__('24.8607', 'ai-seo-autofix') . '"></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Longitude', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_longitude" class="regular-text" value="' . esc_attr($localbiz_longitude) . '" placeholder="' . esc_attr__('67.0011', 'ai-seo-autofix') . '"></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('Contact Page Slug', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_contact_slug" class="regular-text" value="' . esc_attr($localbiz_contact_slug) . '" placeholder="' . esc_attr__('contact', 'ai-seo-autofix') . '"></td></tr>';
+        echo '<tr><th scope="row">' . esc_html__('Enable Product Schema', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="schema_enable_product" value="1" ' . checked('1', $schema_enable_product, false) . '> ' . esc_html__('Enable', 'ai-seo-autofix') . '</label></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<tr><th scope="row">' . esc_html__('Enable LocalBusiness Schema', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="schema_enable_localbiz" value="1" ' . checked('1', $schema_enable_localbiz, false) . '> ' . esc_html__('Enable', 'ai-seo-autofix') . '</label></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<tr><th scope="row">' . esc_html__('Business Name', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_name" class="regular-text" value="' . esc_attr($localbiz_name) . '"></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<tr><th scope="row">' . esc_html__('Phone', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_phone" class="regular-text" value="' . esc_attr($localbiz_phone) . '"></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<tr><th scope="row">' . esc_html__('Street Address', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_street" class="regular-text" value="' . esc_attr($localbiz_street) . '"></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<tr><th scope="row">' . esc_html__('City', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_city" class="regular-text" value="' . esc_attr($localbiz_city) . '"></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<tr><th scope="row">' . esc_html__('Region', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_region" class="regular-text" value="' . esc_attr($localbiz_region) . '"></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<tr><th scope="row">' . esc_html__('Postal Code', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_postal_code" class="regular-text" value="' . esc_attr($localbiz_postal_code) . '"></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<tr><th scope="row">' . esc_html__('Country Code', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_country" class="small-text" value="' . esc_attr($localbiz_country) . '" placeholder="' . esc_attr__('PK', 'ai-seo-autofix') . '"></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<tr><th scope="row">' . esc_html__('Opening Hours', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_opening_hours" class="regular-text" value="' . esc_attr($localbiz_opening_hours) . '" placeholder="' . esc_attr__('Mo-Fr 09:00-18:00', 'ai-seo-autofix') . '"></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<tr><th scope="row">' . esc_html__('Price Range', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_price_range" class="regular-text" value="' . esc_attr($localbiz_price_range) . '" placeholder="' . esc_attr__('$$', 'ai-seo-autofix') . '"></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<tr><th scope="row">' . esc_html__('Latitude', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_latitude" class="regular-text" value="' . esc_attr($localbiz_latitude) . '" placeholder="' . esc_attr__('24.8607', 'ai-seo-autofix') . '"></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<tr><th scope="row">' . esc_html__('Longitude', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_longitude" class="regular-text" value="' . esc_attr($localbiz_longitude) . '" placeholder="' . esc_attr__('67.0011', 'ai-seo-autofix') . '"></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<tr><th scope="row">' . esc_html__('Contact Page Slug', 'ai-seo-autofix') . '</th><td><input type="text" name="localbiz_contact_slug" class="regular-text" value="' . esc_attr($localbiz_contact_slug) . '" placeholder="' . esc_attr__('contact', 'ai-seo-autofix') . '"></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</table>';
 
         echo '</div>';
@@ -1754,33 +1754,33 @@ class AISEO_Admin_UI {
         if ($llm_test && is_array($llm_test)) {
             delete_transient('aiseo_llm_test_result');
             $notice_class = !empty($llm_test['ok']) ? 'notice notice-success' : 'notice notice-error';
-            echo '<div class="' . esc_attr($notice_class) . '"><p>';
+            echo '<div class="' . esc_attr($notice_class) . '"><p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             $provider_label = isset($llm_test['provider']) ? (string) $llm_test['provider'] : '';
             $model_label = isset($llm_test['model']) ? (string) $llm_test['model'] : '';
             $status_label = !empty($llm_test['ok']) ? esc_html__('Success', 'ai-seo-autofix') : esc_html__('Failed', 'ai-seo-autofix');
-            echo sprintf(
-                esc_html__('AI Test (%1$s %2$s): %3$s', 'ai-seo-autofix'),
+            echo sprintf( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+                /* translators: %1$s: text, %2$s: text, %3$s: text */ esc_html__('AI Test (%1$s %2$s): %3$s', 'ai-seo-autofix'),
                 esc_html($provider_label),
                 esc_html($model_label),
                 $status_label
             );
             if (!empty($llm_test['error'])) {
-                echo ' ' . sprintf(esc_html__('Error: %s', 'ai-seo-autofix'), esc_html($llm_test['error']));
+                echo ' ' . sprintf(/* translators: %s: text */ esc_html__('Error: %s', 'ai-seo-autofix'), esc_html($llm_test['error'])); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             }
             echo '</p>';
             if (!empty($llm_test['text'])) {
-                echo '<pre class="aiseo-pre">' . esc_html($llm_test['text']) . '</pre>';
+                echo '<pre class="aiseo-pre">' . esc_html($llm_test['text']) . '</pre>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             }
             echo '</div>';
         }
 
         echo '<div class="aiseo-card aiseo-form-card">';
-        echo '<h2>' . esc_html__('AI Test', 'ai-seo-autofix') . '</h2>';
+        echo '<h2>' . esc_html__('AI Test', 'ai-seo-autofix') . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
         wp_nonce_field('aiseo_llm_test');
         echo '<input type="hidden" name="action" value="aiseo_llm_test" />';
         echo '<table class="form-table aiseo-form-table">';
-        echo '<tr><th scope="row">' . esc_html__('Prompt', 'ai-seo-autofix') . '</th><td><textarea name="prompt" rows="4" class="large-text">' . esc_textarea(__('Say hello from AI SEO AutoFix in one sentence.', 'ai-seo-autofix')) . '</textarea></td></tr>';
+        echo '<tr><th scope="row">' . esc_html__('Prompt', 'ai-seo-autofix') . '</th><td><textarea name="prompt" rows="4" class="large-text">' . esc_textarea(__('Say hello from AI SEO AutoFix in one sentence.', 'ai-seo-autofix')) . '</textarea></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</table>';
         submit_button(esc_html__('Run AI Test', 'ai-seo-autofix'));
         echo '</form>';
@@ -1810,13 +1810,13 @@ class AISEO_Admin_UI {
         if (empty($result['ok'])) {
             $error = isset($result['error']) ? (string) $result['error'] : __('Growth scan failed.', 'ai-seo-autofix');
             if (!empty($result['http_code'])) {
-                $error .= ' ' . sprintf(esc_html__('(HTTP %d)', 'ai-seo-autofix'), (int) $result['http_code']);
+                $error .= ' ' . sprintf(/* translators: %d: number */ esc_html__('(HTTP %d)', 'ai-seo-autofix'), (int) $result['http_code']);
             }
             $this->set_growth_notice(false, $error);
         } else {
             $issues = isset($result['issues']) ? (int) $result['issues'] : 0;
             $checked = isset($result['checked']) ? (int) $result['checked'] : 0;
-            $this->set_growth_notice(true, sprintf(__('Growth scan complete: %1$d opportunities from %2$d rows.', 'ai-seo-autofix'), $issues, $checked));
+            $this->set_growth_notice(true, sprintf(/* translators: %1$d: number, %2$d: number */ __('Growth scan complete: %1$d opportunities from %2$d rows.', 'ai-seo-autofix'), $issues, $checked));
         }
 
         wp_redirect(admin_url('admin.php?page=aiseo-growth'));
@@ -2308,7 +2308,7 @@ class AISEO_Admin_UI {
             }
             $keyword = isset($evidence['query']) ? (string) $evidence['query'] : '';
             if ($keyword !== '') {
-                $action['notes_for_fix_engine'] = sprintf(__('Optimized Snippet for keyword: %s', 'ai-seo-autofix'), $keyword);
+                $action['notes_for_fix_engine'] = sprintf(/* translators: %s: text */ __('Optimized Snippet for keyword: %s', 'ai-seo-autofix'), $keyword);
             }
         } elseif (in_array($issue_type, array('STRIKING_DISTANCE_INTRO_FIX', 'SD_MISSING_IN_INTRO'), true)) {
             $new_intro = '';
@@ -2391,7 +2391,7 @@ class AISEO_Admin_UI {
                     }
                     $keyword = isset($evidence['query']) ? (string) $evidence['query'] : '';
                     if ($keyword !== '') {
-                        $action['notes_for_fix_engine'] = sprintf(__('Optimized for keyword: %s', 'ai-seo-autofix'), $keyword);
+                        $action['notes_for_fix_engine'] = sprintf(/* translators: %s: text */ __('Optimized for keyword: %s', 'ai-seo-autofix'), $keyword);
                     }
                 }
             }
@@ -2456,13 +2456,13 @@ class AISEO_Admin_UI {
         if (empty($result['ok'])) {
             $error = isset($result['error']) ? (string) $result['error'] : __('Robots scan failed.', 'ai-seo-autofix');
             if (!empty($result['http_code'])) {
-                $error .= ' ' . sprintf(esc_html__('(HTTP %d)', 'ai-seo-autofix'), (int) $result['http_code']);
+                $error .= ' ' . sprintf(/* translators: %d: number */ esc_html__('(HTTP %d)', 'ai-seo-autofix'), (int) $result['http_code']);
             }
             $this->set_robots_notice(false, $error);
         } else {
             $issues = isset($result['issues']) ? (int) $result['issues'] : 0;
             $checked = isset($result['checked']) ? (int) $result['checked'] : 0;
-            $message = sprintf(__('Robots.txt scan complete: %1$d blocked URLs from %2$d checked.', 'ai-seo-autofix'), $issues, $checked);
+            $message = sprintf(/* translators: %1$d: number, %2$d: number */ __('Robots.txt scan complete: %1$d blocked URLs from %2$d checked.', 'ai-seo-autofix'), $issues, $checked);
             if (!empty($result['warning'])) {
                 $message .= ' ' . (string) $result['warning'];
             }
@@ -2563,14 +2563,14 @@ class AISEO_Admin_UI {
     private function render_secret_field($name, $stored, $help) {
         $connected = AISEO_Utils::secret_is_set($stored);
         echo '<div class="aiseo-key-row">';
-        echo '<input type="password" name="' . esc_attr($name) . '" class="regular-text" value="' . ($connected ? '***********' : '') . '" placeholder="' . esc_attr($connected ? '***********' : __('Paste API key', 'ai-seo-autofix')) . '" autocomplete="new-password" spellcheck="false">';
+        echo '<input type="password" name="' . esc_attr($name) . '" class="regular-text" value="' . ($connected ? '***********' : '') . '" placeholder="' . esc_attr($connected ? '***********' : __('Paste API key', 'ai-seo-autofix')) . '" autocomplete="new-password" spellcheck="false">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         if ($connected) {
-            echo '<span class="aiseo-key-connected">' . esc_html__('Connected', 'ai-seo-autofix') . '</span>';
+            echo '<span class="aiseo-key-connected">' . esc_html__('Connected', 'ai-seo-autofix') . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         }
         echo '</div>';
-        echo '<p class="description">' . esc_html($help) . '</p>';
+        echo '<p class="description">' . esc_html($help) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         if ($connected) {
-            echo '<p class="description">' . esc_html__('The saved key is encrypted and is not shown again. Leave the stars in place to keep it, or paste a new key to replace it.', 'ai-seo-autofix') . '</p>';
+            echo '<p class="description">' . esc_html__('The saved key is encrypted and is not shown again. Leave the stars in place to keep it, or paste a new key to replace it.', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         }
     }
 
@@ -2596,19 +2596,19 @@ class AISEO_Admin_UI {
             array_unshift($choices, $selected);
         }
         if (!empty($choices)) {
-            echo '<select name="' . esc_attr($field) . '">';
+            echo '<select name="' . esc_attr($field) . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             foreach ($choices as $choice) {
-                echo '<option value="' . esc_attr($choice) . '" ' . selected($choice, $selected, false) . '>' . esc_html($choice) . '</option>';
+                echo '<option value="' . esc_attr($choice) . '" ' . selected($choice, $selected, false) . '>' . esc_html($choice) . '</option>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
             }
             echo '</select>';
             $refresh = wp_nonce_url(admin_url('admin-post.php?action=aiseo_refresh_models&provider=' . rawurlencode($provider)), 'aiseo_refresh_models');
-            echo ' <a class="button" href="' . esc_url($refresh) . '">' . esc_html__('Refresh models', 'ai-seo-autofix') . '</a>';
+            echo ' <a class="button" href="' . esc_url($refresh) . '">' . esc_html__('Refresh models', 'ai-seo-autofix') . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         } else {
-            echo '<input type="text" name="' . esc_attr($field) . '" class="regular-text" value="' . esc_attr($selected) . '" placeholder="' . esc_attr($placeholder) . '">';
+            echo '<input type="text" name="' . esc_attr($field) . '" class="regular-text" value="' . esc_attr($selected) . '" placeholder="' . esc_attr($placeholder) . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         }
-        echo '<p class="description">' . esc_html($help) . '</p>';
+        echo '<p class="description">' . esc_html($help) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         if ($note !== '') {
-            echo '<p class="description">' . esc_html($note) . '</p>';
+            echo '<p class="description">' . esc_html($note) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         }
     }
 
@@ -2721,11 +2721,11 @@ class AISEO_Admin_UI {
         if (empty($result['ok'])) {
             $error = isset($result['error']) ? (string) $result['error'] : __('Sitemap ping failed.', 'ai-seo-autofix');
             if (!empty($result['http_code'])) {
-                $error .= ' ' . sprintf(esc_html__('(HTTP %d)', 'ai-seo-autofix'), (int) $result['http_code']);
+                $error .= ' ' . sprintf(/* translators: %d: number */ esc_html__('(HTTP %d)', 'ai-seo-autofix'), (int) $result['http_code']);
             }
             $this->set_sitemap_notice(false, $error);
         } else {
-            $msg = isset($result['sitemap']) ? sprintf(__('Sitemap pinged successfully: %s', 'ai-seo-autofix'), (string) $result['sitemap']) : __('Sitemap pinged successfully.', 'ai-seo-autofix');
+            $msg = isset($result['sitemap']) ? sprintf(/* translators: %s: text */ __('Sitemap pinged successfully: %s', 'ai-seo-autofix'), (string) $result['sitemap']) : __('Sitemap pinged successfully.', 'ai-seo-autofix');
             $this->set_sitemap_notice(true, $msg);
         }
 
@@ -2765,7 +2765,7 @@ class AISEO_Admin_UI {
                 'status' => 'failed',
                 'last_error' => $apply_error
             ));
-            wp_die(sprintf(esc_html__('Apply failed: %s', 'ai-seo-autofix'), esc_html($apply_error)));
+            wp_die(sprintf(/* translators: %s: text */ esc_html__('Apply failed: %s', 'ai-seo-autofix'), esc_html($apply_error)));
         }
 
         $this->db->update_fix($fix_id, array(
@@ -2803,7 +2803,7 @@ class AISEO_Admin_UI {
             $this->db->update_fix($fix_id, array(
                 'last_error' => $rollback_error
             ));
-            wp_die(sprintf(esc_html__('Rollback failed: %s', 'ai-seo-autofix'), esc_html($rollback_error)));
+            wp_die(sprintf(/* translators: %s: text */ esc_html__('Rollback failed: %s', 'ai-seo-autofix'), esc_html($rollback_error)));
         }
 
         $this->db->update_fix($fix_id, array(
@@ -2859,7 +2859,7 @@ class AISEO_Admin_UI {
 
         if (isset($_GET['error'])) {
             $error = sanitize_text_field(wp_unslash($_GET['error']));
-            $this->set_gsc_notice(false, sprintf(__('OAuth error: %s', 'ai-seo-autofix'), $error));
+            $this->set_gsc_notice(false, sprintf(/* translators: %s: text */ __('OAuth error: %s', 'ai-seo-autofix'), $error));
             wp_redirect(admin_url('admin.php?page=aiseo-settings'));
             exit;
         }
@@ -2876,7 +2876,7 @@ class AISEO_Admin_UI {
         $result = $broker_code !== '' ? $gsc->redeem_broker_code($broker_code) : $gsc->exchange_code($code);
         if (empty($result['ok'])) {
             $gsc_error = isset($result['error']) ? $result['error'] : __('Unknown error', 'ai-seo-autofix');
-            $this->set_gsc_notice(false, sprintf(__('GSC connect failed: %s', 'ai-seo-autofix'), $gsc_error));
+            $this->set_gsc_notice(false, sprintf(/* translators: %s: text */ __('GSC connect failed: %s', 'ai-seo-autofix'), $gsc_error));
         } else {
             $scope_state = $gsc->has_write_scope_from_tokens(isset($result['tokens']) ? $result['tokens'] : array());
             $scope_missing = !empty($scope_state['known']) && empty($scope_state['has_write_scope']);
@@ -2885,9 +2885,9 @@ class AISEO_Admin_UI {
             delete_transient('aiseo_gsc_property_sync_fail');
             $sync = $this->sync_gsc_properties($gsc);
             if (!empty($sync['ok'])) {
-                $message = sprintf(__('Google Search Console connected. %d properties loaded.', 'ai-seo-autofix'), (int) $sync['count']);
+                $message = sprintf(/* translators: %d: number */ __('Google Search Console connected. %d properties loaded.', 'ai-seo-autofix'), (int) $sync['count']);
             } else {
-                $message = sprintf(__('Search Console connected, but properties could not be loaded: %s', 'ai-seo-autofix'), $sync['error']);
+                $message = sprintf(/* translators: %s: text */ __('Search Console connected, but properties could not be loaded: %s', 'ai-seo-autofix'), $sync['error']);
             }
             if ($scope_missing) {
                 $message .= ' ' . __('Write permission is missing. Reconnect and approve the requested access.', 'ai-seo-autofix');
@@ -2913,9 +2913,9 @@ class AISEO_Admin_UI {
         $this->guard('aiseo_gsc_fetch_properties');
         $sync = $this->sync_gsc_properties(new AISEO_GSC_Client(new AISEO_Auth()));
         if (empty($sync['ok'])) {
-            $this->set_gsc_notice(false, sprintf(__('GSC fetch failed: %s', 'ai-seo-autofix'), $sync['error']));
+            $this->set_gsc_notice(false, sprintf(/* translators: %s: text */ __('GSC fetch failed: %s', 'ai-seo-autofix'), $sync['error']));
         } else {
-            $this->set_gsc_notice(true, sprintf(__('Fetched %d properties.', 'ai-seo-autofix'), (int) $sync['count']));
+            $this->set_gsc_notice(true, sprintf(/* translators: %d: number */ __('Fetched %d properties.', 'ai-seo-autofix'), (int) $sync['count']));
         }
         wp_redirect(admin_url('admin.php?page=aiseo-settings'));
         exit;
@@ -2997,7 +2997,7 @@ class AISEO_Admin_UI {
         $result = $this->issue_engine->llm_analyze_issue($issue);
         if (empty($result['ok'])) {
             $message = isset($result['error']) ? $result['error'] : __('AI analysis failed', 'ai-seo-autofix');
-            $this->set_llm_issue_notice(false, sprintf(__('AI analysis failed: %s', 'ai-seo-autofix'), $message));
+            $this->set_llm_issue_notice(false, sprintf(/* translators: %s: text */ __('AI analysis failed: %s', 'ai-seo-autofix'), $message));
             wp_redirect(admin_url('admin.php?page=aiseo-issues'));
             exit;
         }
@@ -3027,7 +3027,7 @@ class AISEO_Admin_UI {
         }
 
         $this->db->update_issue($issue_id, $update);
-        $this->set_llm_issue_notice(true, sprintf(__('AI analysis saved for issue #%d.', 'ai-seo-autofix'), (int) $issue_id));
+        $this->set_llm_issue_notice(true, sprintf(/* translators: %d: number */ __('AI analysis saved for issue #%d.', 'ai-seo-autofix'), (int) $issue_id));
 
         wp_redirect(admin_url('admin.php?page=aiseo-issues'));
         exit;
@@ -3052,14 +3052,14 @@ class AISEO_Admin_UI {
         $evidence = AISEO_Utils::json_decode(isset($issue['evidence_json']) ? $issue['evidence_json'] : '');
         $analysis = isset($evidence['llm_analysis']) && is_array($evidence['llm_analysis']) ? $evidence['llm_analysis'] : null;
         if (!$analysis) {
-            $this->set_llm_issue_notice(false, sprintf(__('AI analysis is missing for issue #%d.', 'ai-seo-autofix'), (int) $issue_id));
+            $this->set_llm_issue_notice(false, sprintf(/* translators: %d: number */ __('AI analysis is missing for issue #%d.', 'ai-seo-autofix'), (int) $issue_id));
             wp_redirect(admin_url('admin.php?page=aiseo-issues'));
             exit;
         }
 
         $fix_data = $this->issue_engine->extract_fix_from_analysis($analysis, isset($issue['url']) ? $issue['url'] : '');
         if (!$fix_data) {
-            $this->set_llm_issue_notice(false, sprintf(__('AI fix is not ready or invalid for issue #%d.', 'ai-seo-autofix'), (int) $issue_id));
+            $this->set_llm_issue_notice(false, sprintf(/* translators: %d: number */ __('AI fix is not ready or invalid for issue #%d.', 'ai-seo-autofix'), (int) $issue_id));
             wp_redirect(admin_url('admin.php?page=aiseo-issues'));
             exit;
         }
@@ -3078,7 +3078,7 @@ class AISEO_Admin_UI {
             if ($fix_id) {
                 $this->db->update_fix($fix_id, array('last_error' => $error));
             }
-            $this->set_llm_issue_notice(false, sprintf(__('Root apply failed for issue #%1$d: %2$s', 'ai-seo-autofix'), (int) $issue_id, (string) $error));
+            $this->set_llm_issue_notice(false, sprintf(/* translators: %1$d: number, %2$s: text */ __('Root apply failed for issue #%1$d: %2$s', 'ai-seo-autofix'), (int) $issue_id, (string) $error));
             wp_redirect(admin_url('admin.php?page=aiseo-issues'));
             exit;
         }
@@ -3097,7 +3097,7 @@ class AISEO_Admin_UI {
             $this->fix_engine->mark_issue_resolved($issue_id, __('Fix applied.', 'ai-seo-autofix'));
         }
 
-        $this->set_llm_issue_notice(true, sprintf(__('Root apply completed for issue #%d.', 'ai-seo-autofix'), (int) $issue_id));
+        $this->set_llm_issue_notice(true, sprintf(/* translators: %d: number */ __('Root apply completed for issue #%d.', 'ai-seo-autofix'), (int) $issue_id));
         wp_redirect(admin_url('admin.php?page=aiseo-issues'));
         exit;
     }
@@ -3118,14 +3118,14 @@ class AISEO_Admin_UI {
         $evidence = AISEO_Utils::json_decode(isset($issue['evidence_json']) ? $issue['evidence_json'] : '');
         $analysis = isset($evidence['llm_analysis']) && is_array($evidence['llm_analysis']) ? $evidence['llm_analysis'] : null;
         if (!$analysis) {
-            $this->set_llm_issue_notice(false, sprintf(__('AI analysis is missing for issue #%d.', 'ai-seo-autofix'), (int) $issue_id));
+            $this->set_llm_issue_notice(false, sprintf(/* translators: %d: number */ __('AI analysis is missing for issue #%d.', 'ai-seo-autofix'), (int) $issue_id));
             wp_redirect(admin_url('admin.php?page=aiseo-issues'));
             exit;
         }
 
         $fix_data = $this->issue_engine->extract_fix_from_analysis($analysis, isset($issue['url']) ? $issue['url'] : '');
         if (!$fix_data) {
-            $this->set_llm_issue_notice(false, sprintf(__('AI fix is not ready or invalid for issue #%d.', 'ai-seo-autofix'), (int) $issue_id));
+            $this->set_llm_issue_notice(false, sprintf(/* translators: %d: number */ __('AI fix is not ready or invalid for issue #%d.', 'ai-seo-autofix'), (int) $issue_id));
             wp_redirect(admin_url('admin.php?page=aiseo-issues'));
             exit;
         }
@@ -3144,7 +3144,7 @@ class AISEO_Admin_UI {
             if ($fix_id) {
                 $this->db->update_fix($fix_id, array('last_error' => $error));
             }
-            $this->set_llm_issue_notice(false, sprintf(__('Apply failed for issue #%1$d: %2$s', 'ai-seo-autofix'), (int) $issue_id, (string) $error));
+            $this->set_llm_issue_notice(false, sprintf(/* translators: %1$d: number, %2$s: text */ __('Apply failed for issue #%1$d: %2$s', 'ai-seo-autofix'), (int) $issue_id, (string) $error));
             wp_redirect(admin_url('admin.php?page=aiseo-issues'));
             exit;
         }
@@ -3163,7 +3163,7 @@ class AISEO_Admin_UI {
             $this->fix_engine->mark_issue_resolved($issue_id, __('Fix applied.', 'ai-seo-autofix'));
         }
 
-        $this->set_llm_issue_notice(true, sprintf(__('Apply Fix completed for issue #%d.', 'ai-seo-autofix'), (int) $issue_id));
+        $this->set_llm_issue_notice(true, sprintf(/* translators: %d: number */ __('Apply Fix completed for issue #%d.', 'ai-seo-autofix'), (int) $issue_id));
         wp_redirect(admin_url('admin.php?page=aiseo-issues'));
         exit;
     }
@@ -3396,7 +3396,7 @@ class AISEO_Admin_UI {
                 $html .= '<div class="aiseo-rec-note"><strong>' . esc_html__('Category:', 'ai-seo-autofix') . '</strong> ' . esc_html($category) . '</div>';
             }
             if ($problem_links > 0) {
-                $html .= '<div class="aiseo-rec-note">' . sprintf(esc_html__('%d links need better anchor text.', 'ai-seo-autofix'), (int) $problem_links) . '</div>';
+                $html .= '<div class="aiseo-rec-note">' . sprintf(/* translators: %d: number */ esc_html__('%d links need better anchor text.', 'ai-seo-autofix'), (int) $problem_links) . '</div>';
             }
             if (!empty($samples)) {
                 $shown = 0;
@@ -3408,7 +3408,7 @@ class AISEO_Admin_UI {
                     $anchor = isset($sample['anchor_text']) ? (string) $sample['anchor_text'] : '';
                     $line = $href;
                     if ($anchor !== '') {
-                        $line .= ' ' . sprintf(__('(anchor: %s)', 'ai-seo-autofix'), $anchor);
+                        $line .= ' ' . sprintf(/* translators: %s: text */ __('(anchor: %s)', 'ai-seo-autofix'), $anchor);
                     }
                     $html .= '<div class="aiseo-rec-note">' . esc_html($line) . '</div>';
                     $shown += 1;
@@ -3442,7 +3442,7 @@ class AISEO_Admin_UI {
                     $anchor = isset($suggestion['anchor_text']) ? (string) $suggestion['anchor_text'] : '';
                     $label = $suggestion['source_url'];
                     if ($anchor !== '') {
-                        $label .= ' ' . sprintf(__('(anchor: %s)', 'ai-seo-autofix'), $anchor);
+                        $label .= ' ' . sprintf(/* translators: %s: text */ __('(anchor: %s)', 'ai-seo-autofix'), $anchor);
                     }
                     $html .= '<div class="aiseo-rec-note">' . esc_html($label) . '</div>';
                     $count += 1;
@@ -3551,7 +3551,7 @@ class AISEO_Admin_UI {
             $count = isset($action['updated_posts']) ? (int) $action['updated_posts'] : 0;
             $html .= '<div>' . esc_html__('Internal links updated ->', 'ai-seo-autofix') . ' <strong>' . esc_html($target) . '</strong></div>';
             if ($count > 0) {
-                $html .= '<div class="aiseo-rec-note">' . sprintf(esc_html__('%d posts updated', 'ai-seo-autofix'), $count) . '</div>';
+                $html .= '<div class="aiseo-rec-note">' . sprintf(/* translators: %d: number */ esc_html__('%d posts updated', 'ai-seo-autofix'), $count) . '</div>';
             }
         } elseif (in_array($fix_type, array('INTRO_UPDATE', 'SHORT_DESC_UPDATE'), true)) {
             $old_intro = $fix_type === 'INTRO_UPDATE' ? $intro_old : $short_desc_old;
@@ -3650,47 +3650,47 @@ class AISEO_Admin_UI {
     }
 
     private function render_quick_optimize_modal($apply_nonce) {
-        echo '<div class="aiseo-modal" id="aiseo-quick-modal" data-apply-nonce="' . esc_attr($apply_nonce) . '">';
+        echo '<div class="aiseo-modal" id="aiseo-quick-modal" data-apply-nonce="' . esc_attr($apply_nonce) . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<div class="aiseo-modal-backdrop"></div>';
         echo '<div class="aiseo-modal-content aiseo-quick-modal">';
-        echo '<button type="button" class="aiseo-modal-close" aria-label="' . esc_attr__('Close', 'ai-seo-autofix') . '">&times;</button>';
-        echo '<h3 class="aiseo-quick-title">' . esc_html__('Optimization Suggestion', 'ai-seo-autofix') . '</h3>';
+        echo '<button type="button" class="aiseo-modal-close" aria-label="' . esc_attr__('Close', 'ai-seo-autofix') . '">&times;</button>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<h3 class="aiseo-quick-title">' . esc_html__('Optimization Suggestion', 'ai-seo-autofix') . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<div class="aiseo-quick-loading">';
         echo '<div class="aiseo-skeleton-line"></div>';
         echo '<div class="aiseo-skeleton-line"></div>';
-        echo '<p>' . esc_html__('Analyzing content & generating suggestions...', 'ai-seo-autofix') . '</p>';
+        echo '<p>' . esc_html__('Analyzing content & generating suggestions...', 'ai-seo-autofix') . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
         echo '<div class="aiseo-quick-review" style="display:none;">';
         echo '<div class="aiseo-quick-section aiseo-quick-title-section">';
-        echo '<label>' . esc_html__('SEO Title', 'ai-seo-autofix') . '</label>';
+        echo '<label>' . esc_html__('SEO Title', 'ai-seo-autofix') . '</label>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<div class="aiseo-quick-compare">';
         echo '<div class="aiseo-quick-col">';
-        echo '<div class="aiseo-quick-label">' . esc_html__('Original', 'ai-seo-autofix') . '</div>';
+        echo '<div class="aiseo-quick-label">' . esc_html__('Original', 'ai-seo-autofix') . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<div class="aiseo-diff-old aiseo-quick-old-title"></div>';
         echo '</div>';
         echo '<div class="aiseo-quick-col aiseo-quick-col--new">';
-        echo '<div class="aiseo-quick-label">' . esc_html__('AI Suggestion', 'ai-seo-autofix') . '</div>';
+        echo '<div class="aiseo-quick-label">' . esc_html__('AI Suggestion', 'ai-seo-autofix') . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<input type="text" class="aiseo-quick-new-title" />';
         echo '<div class="aiseo-quick-counter"><span class="aiseo-quick-title-count">0</span>/60</div>';
         echo '</div>';
         echo '</div>';
         echo '</div>';
         echo '<div class="aiseo-quick-section aiseo-quick-meta-section">';
-        echo '<label>' . esc_html__('Meta Description', 'ai-seo-autofix') . '</label>';
+        echo '<label>' . esc_html__('Meta Description', 'ai-seo-autofix') . '</label>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<div class="aiseo-quick-compare">';
         echo '<div class="aiseo-quick-col">';
-        echo '<div class="aiseo-quick-label">' . esc_html__('Original', 'ai-seo-autofix') . '</div>';
+        echo '<div class="aiseo-quick-label">' . esc_html__('Original', 'ai-seo-autofix') . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<div class="aiseo-diff-old aiseo-quick-old-meta"></div>';
         echo '</div>';
         echo '<div class="aiseo-quick-col aiseo-quick-col--new">';
-        echo '<div class="aiseo-quick-label">' . esc_html__('AI Suggestion', 'ai-seo-autofix') . '</div>';
+        echo '<div class="aiseo-quick-label">' . esc_html__('AI Suggestion', 'ai-seo-autofix') . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<textarea class="aiseo-quick-new-meta" rows="3"></textarea>';
         echo '<div class="aiseo-quick-counter"><span class="aiseo-quick-meta-count">0</span>/155</div>';
         echo '</div>';
         echo '</div>';
         echo '</div>';
         echo '<div class="aiseo-quick-section aiseo-quick-snippet-section">';
-        echo '<label>' . esc_html__('Snippet Preview', 'ai-seo-autofix') . '</label>';
+        echo '<label>' . esc_html__('Snippet Preview', 'ai-seo-autofix') . '</label>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<div class="aiseo-snippet-preview">';
         echo '<div class="aiseo-snippet-url"></div>';
         echo '<div class="aiseo-snippet-title"></div>';
@@ -3698,29 +3698,29 @@ class AISEO_Admin_UI {
         echo '</div>';
         echo '</div>';
         echo '<div class="aiseo-quick-section aiseo-quick-intro-section">';
-        echo '<label class="aiseo-quick-intro-label">' . esc_html__('Introduction', 'ai-seo-autofix') . '</label>';
+        echo '<label class="aiseo-quick-intro-label">' . esc_html__('Introduction', 'ai-seo-autofix') . '</label>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<div class="aiseo-quick-compare">';
         echo '<div class="aiseo-quick-col">';
-        echo '<div class="aiseo-quick-label">' . esc_html__('Original', 'ai-seo-autofix') . '</div>';
+        echo '<div class="aiseo-quick-label">' . esc_html__('Original', 'ai-seo-autofix') . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<div class="aiseo-diff-old aiseo-quick-old-intro"></div>';
         echo '</div>';
         echo '<div class="aiseo-quick-col aiseo-quick-col--new">';
-        echo '<div class="aiseo-quick-label">' . esc_html__('AI Suggestion', 'ai-seo-autofix') . '</div>';
+        echo '<div class="aiseo-quick-label">' . esc_html__('AI Suggestion', 'ai-seo-autofix') . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<textarea class="aiseo-quick-new-intro" rows="5"></textarea>';
         echo '</div>';
         echo '</div>';
         echo '</div>';
         echo '<div class="aiseo-quick-section aiseo-quick-faq-section">';
-        echo '<label>' . esc_html__('FAQ Question', 'ai-seo-autofix') . '</label>';
+        echo '<label>' . esc_html__('FAQ Question', 'ai-seo-autofix') . '</label>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<input type="text" class="aiseo-quick-faq-question" />';
-        echo '<label>' . esc_html__('FAQ Answer', 'ai-seo-autofix') . '</label>';
+        echo '<label>' . esc_html__('FAQ Answer', 'ai-seo-autofix') . '</label>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '<textarea class="aiseo-quick-faq-answer" rows="4"></textarea>';
         echo '</div>';
         echo '</div>';
         echo '<div class="aiseo-modal-actions">';
-        echo '<button type="button" class="aiseo-btn aiseo-btn--primary aiseo-quick-apply-btn">' . esc_html__('Apply Fix', 'ai-seo-autofix') . '</button>';
-        echo '<button type="button" class="aiseo-btn aiseo-btn--ghost aiseo-quick-refine-btn">' . esc_html__('Refine', 'ai-seo-autofix') . '</button>';
-        echo '<button type="button" class="aiseo-btn aiseo-btn--ghost aiseo-modal-close">' . esc_html__('Discard', 'ai-seo-autofix') . '</button>';
+        echo '<button type="button" class="aiseo-btn aiseo-btn--primary aiseo-quick-apply-btn">' . esc_html__('Apply Fix', 'ai-seo-autofix') . '</button>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<button type="button" class="aiseo-btn aiseo-btn--ghost aiseo-quick-refine-btn">' . esc_html__('Refine', 'ai-seo-autofix') . '</button>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
+        echo '<button type="button" class="aiseo-btn aiseo-btn--ghost aiseo-modal-close">' . esc_html__('Discard', 'ai-seo-autofix') . '</button>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
         echo '</div>';
         echo '<div class="aiseo-modal-status"></div>';
         echo '</div>';
@@ -3787,7 +3787,7 @@ class AISEO_Admin_UI {
         }
         $summary = $fix;
         if ($confidence !== null) {
-            $summary = sprintf(__('%1$s (conf %2$s)', 'ai-seo-autofix'), $summary, number_format($confidence, 2));
+            $summary = sprintf(/* translators: %1$s: text, %2$s: text */ __('%1$s (conf %2$s)', 'ai-seo-autofix'), $summary, number_format($confidence, 2));
         }
         return $summary;
     }

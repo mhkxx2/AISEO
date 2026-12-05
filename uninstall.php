@@ -25,9 +25,9 @@ global $wpdb;
 if ($wpdb) {
     $transient_like = $wpdb->esc_like('_transient_aiseo_') . '%';
     $timeout_like = $wpdb->esc_like('_transient_timeout_aiseo_') . '%';
-    $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $transient_like));
-    $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $timeout_like));
+    $wpdb->query($wpdb->prepare('DELETE FROM %i WHERE option_name LIKE %s', $wpdb->options, $transient_like));
+    $wpdb->query($wpdb->prepare('DELETE FROM %i WHERE option_name LIKE %s', $wpdb->options, $timeout_like));
 
     $meta_like = $wpdb->esc_like('_aiseo_') . '%';
-    $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->postmeta} WHERE meta_key LIKE %s", $meta_like));
+    $wpdb->query($wpdb->prepare('DELETE FROM %i WHERE meta_key LIKE %s', $wpdb->postmeta, $meta_like));
 }

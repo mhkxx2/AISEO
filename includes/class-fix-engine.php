@@ -184,7 +184,7 @@ class AISEO_Fix_Engine {
             case 'IMAGE_ALT_UPDATE':
                 return $this->apply_image_alt_update($action);
             default:
-                return array('ok' => false, 'error' => sprintf(__('Unsupported fix_type: %s', 'ai-seo-autofix'), $fix_type));
+                return array('ok' => false, 'error' => sprintf(/* translators: %s: text */ __('Unsupported fix_type: %s', 'ai-seo-autofix'), $fix_type));
         }
     }
 
@@ -220,7 +220,7 @@ class AISEO_Fix_Engine {
             case 'IMAGE_ALT_UPDATE':
                 return $this->rollback_image_alt_update($rollback);
             default:
-                return array('ok' => false, 'error' => sprintf(__('Unsupported rollback for fix_type: %s', 'ai-seo-autofix'), $fix_type));
+                return array('ok' => false, 'error' => sprintf(/* translators: %s: text */ __('Unsupported rollback for fix_type: %s', 'ai-seo-autofix'), $fix_type));
         }
     }
 
@@ -322,7 +322,7 @@ class AISEO_Fix_Engine {
                     'target_url' => $issue_data['url'],
                     'redirect_target' => $info['target'],
                     'updated_posts' => (int) $updated_posts,
-                    'notes_for_fix_engine' => sprintf(__('Fixed: Updated %d internal links pointing to this redirect.', 'ai-seo-autofix'), (int) $updated_posts)
+                    'notes_for_fix_engine' => sprintf(/* translators: %d: number */ __('Fixed: Updated %d internal links pointing to this redirect.', 'ai-seo-autofix'), (int) $updated_posts)
                 );
                 $fix_id = $this->db->insert_fix((int) $issue_data['id'], 'INTERNAL_LINK_UPDATE', $action, 'applied');
                 if ($fix_id) {
@@ -1276,13 +1276,13 @@ class AISEO_Fix_Engine {
         $old_fragment = 'href=' . $quote . $old . $quote;
         $new_fragment = 'href=' . $quote . $new . $quote;
         $like = '%' . $wpdb->esc_like($old_fragment) . '%';
-        $sql = $wpdb->prepare(
-            "UPDATE $table SET post_content = REPLACE(post_content, %s, %s) WHERE post_status = 'publish' AND post_content LIKE %s",
+        $affected = (int) $wpdb->query($wpdb->prepare(
+            "UPDATE %i SET post_content = REPLACE(post_content, %s, %s) WHERE post_status = 'publish' AND post_content LIKE %s",
+            $table,
             $old_fragment,
             $new_fragment,
             $like
-        );
-        $affected = (int) $wpdb->query($sql);
+        ));
         return $affected > 0 ? $affected : 0;
     }
 
