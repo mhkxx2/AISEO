@@ -7,8 +7,8 @@ class AISEO_GitHub_Updater {
     private $plugin_file;
     private $plugin_basename;
     private $settings;
-    private $cache_key = 'aiseo_github_release_v2';
-    private $cache_ttl = 15 * MINUTE_IN_SECONDS;
+    private $cache_key = 'aiseo_github_release_v3';
+    private $cache_ttl = MINUTE_IN_SECONDS;
 
     public function __construct($plugin_file) {
         $this->plugin_file = $plugin_file;
@@ -22,6 +22,8 @@ class AISEO_GitHub_Updater {
         add_filter('http_request_args', array($this, 'filter_http_request_args'), 10, 2);
         add_filter('plugin_action_links_' . $this->plugin_basename, array($this, 'action_links'));
         add_action('admin_post_aiseo_toggle_auto_update', array($this, 'toggle_auto_update'));
+        add_action('admin_post_aiseo_check_updates', array($this, 'check_updates_now'));
+        add_action('admin_notices', array($this, 'render_update_notice'));
         add_action('init', array($this, 'enable_auto_updates'));
     }
 
@@ -69,7 +71,57 @@ class AISEO_GitHub_Updater {
         $url = wp_nonce_url(admin_url('admin-post.php?action=aiseo_toggle_auto_update'), 'aiseo_toggle_auto_update');
         $label = $enabled ? __('Disable auto-updates', 'ai-seo-autofix') : __('Enable auto-updates', 'ai-seo-autofix');
         $links['aiseo-auto-update'] = '<a href="' . esc_url($url) . '">' . esc_html($label) . '</a>';
+        $check = wp_nonce_url(admin_url('admin-post.php?action=aiseo_check_updates'), 'aiseo_check_updates');
+        $links['aiseo-check-updates'] = '<a href="' . esc_url($check) . '">' . esc_html__('Check for updates', 'ai-seo-autofix') . '</a>';
         return $links;
+    }
+
+    public function check_updates_now() {
+        if (!current_user_can('update_plugins')) {
+            wp_die(esc_html__('Unauthorized', 'ai-seo-autofix'));
+        }
+        check_admin_referer('aiseo_check_updates');
+        delete_transient($this->cache_key);
+        delete_site_transient('update_plugins');
+        if (function_exists('wp_update_plugins')) {
+            wp_update_plugins();
+        }
+        wp_safe_redirect(admin_url('plugins.php'));
+        exit;
+    }
+
+    public function render_update_notice() {
+        if (!current_user_can('update_plugins')) {
+            return;
+        }
+        $offer = $this->offer();
+        if (!$offer) {
+            return;
+        }
+        $url = wp_nonce_url(self_admin_url('update.php?action=upgrade-plugin&plugin=' . $this->plugin_basename), 'upgrade-plugin_' . $this->plugin_basename);
+        echo '<div class="notice notice-warning"><p>';
+        echo esc_html(sprintf(__('AI SEO AutoFix %1$s is available. You are running %2$s.', 'ai-seo-autofix'), $offer->new_version, defined('AISEO_AUTOFIX_VERSION') ? AISEO_AUTOFIX_VERSION : ''));
+        echo ' <a href="' . esc_url($url) . '">' . esc_html__('Update now', 'ai-seo-autofix') . '</a>';
+        echo '</p></div>';
+    }
+
+    public function render_update_row($file, $plugin_data) {
+        if (!current_user_can('update_plugins')) {
+            return;
+        }
+        $offer = $this->offer();
+        if (!$offer) {
+            return;
+        }
+        $installed = isset($plugin_data['Version']) ? (string) $plugin_data['Version'] : '';
+        if ($installed !== '' && version_compare($offer->new_version, $installed, '<=')) {
+            return;
+        }
+        $url = wp_nonce_url(self_admin_url('update.php?action=upgrade-plugin&plugin=' . $this->plugin_basename), 'upgrade-plugin_' . $this->plugin_basename);
+        echo '<tr class="plugin-update-tr active"><td colspan="4" class="plugin-update colspanchange"><div class="update-message notice inline notice-warning notice-alt"><p>';
+        echo esc_html(sprintf(__('AI SEO AutoFix %s is available.', 'ai-seo-autofix'), $offer->new_version));
+        echo ' <a href="' . esc_url($url) . '">' . esc_html__('Update now', 'ai-seo-autofix') . '</a>';
+        echo '</p></div></td></tr>';
     }
 
     public function toggle_auto_update() {
