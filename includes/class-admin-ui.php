@@ -291,13 +291,10 @@ class AISEO_Admin_UI {
         }
 
         echo '<div class="wrap aiseo-dashboard">';
+        echo '<hr class="wp-header-end">';
 
         echo '<div class="aiseo-header">';
-        echo '<div class="aiseo-title-block">';
-        echo $this->logo_markup();
-        echo '<h1>' . esc_html__('AI SEO AutoFix', 'ai-seo-autofix') . '</h1>';
-        echo '<p>' . esc_html__('Premium AI SEO Specialist for WordPress', 'ai-seo-autofix') . '</p>';
-        echo '</div>';
+        echo $this->render_heading(__('AI SEO AutoFix', 'ai-seo-autofix'), __('Premium AI SEO Specialist for WordPress', 'ai-seo-autofix'));
         echo '<div class="aiseo-header-actions">';
         if ($gsc_connected) {
             echo '<span class="aiseo-pill aiseo-pill--success"><span class="dashicons dashicons-yes"></span> ' . esc_html__('GSC Connected', 'ai-seo-autofix') . '</span>';
@@ -631,6 +628,15 @@ class AISEO_Admin_UI {
         echo '</style>';
     }
 
+    private function render_heading($title, $subtitle) {
+        echo '<div class="aiseo-title-block">';
+        echo $this->logo_markup();
+        echo '<div class="aiseo-title-copy">';
+        echo '<h1>' . esc_html($title) . '</h1>';
+        echo '<p>' . esc_html($subtitle) . '</p>';
+        echo '</div></div>';
+    }
+
     private function logo_markup($size = 48) {
         $size = max(16, (int) $size);
         $class = $size <= 24 ? 'aiseo-logo aiseo-logo--small' : 'aiseo-logo';
@@ -736,12 +742,9 @@ class AISEO_Admin_UI {
         }
 
         echo '<div class="wrap aiseo-dashboard">';
+        echo '<hr class="wp-header-end">';
         echo '<div class="aiseo-header">';
-        echo '<div class="aiseo-title-block">';
-        echo $this->logo_markup();
-        echo '<h1>' . esc_html__('Issues', 'ai-seo-autofix') . '</h1>';
-        echo '<p>' . esc_html__('All GSC and AI-detected site health issues.', 'ai-seo-autofix') . '</p>';
-        echo '</div>';
+        echo $this->render_heading(__('Issues', 'ai-seo-autofix'), __('All GSC and AI-detected site health issues.', 'ai-seo-autofix'));
         echo '</div>';
         echo '<nav class="aiseo-tabs">';
         echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-dashboard')) . '">' . esc_html__('Overview', 'ai-seo-autofix') . '</a>';
@@ -860,12 +863,9 @@ class AISEO_Admin_UI {
         }
 
         echo '<div class="wrap aiseo-dashboard">';
+        echo '<hr class="wp-header-end">';
         echo '<div class="aiseo-header">';
-        echo '<div class="aiseo-title-block">';
-        echo $this->logo_markup();
-        echo '<h1>' . esc_html__('Fix Log', 'ai-seo-autofix') . '</h1>';
-        echo '<p>' . esc_html__('Track applied, pending, and failed fixes.', 'ai-seo-autofix') . '</p>';
-        echo '</div>';
+        echo $this->render_heading(__('Fix Log', 'ai-seo-autofix'), __('Track applied, pending, and failed fixes.', 'ai-seo-autofix'));
         echo '</div>';
         echo '<nav class="aiseo-tabs">';
         echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-dashboard')) . '">' . esc_html__('Overview', 'ai-seo-autofix') . '</a>';
@@ -1126,12 +1126,9 @@ class AISEO_Admin_UI {
         $gsc_connected = !empty($gsc_tokens['access_token']);
 
         echo '<div class="wrap aiseo-dashboard">';
+        echo '<hr class="wp-header-end">';
         echo '<div class="aiseo-header">';
-        echo '<div class="aiseo-title-block">';
-        echo $this->logo_markup();
-        echo '<h1>' . esc_html__('Growth', 'ai-seo-autofix') . '</h1>';
-        echo '<p>' . esc_html__('Page 2 opportunities and quick wins from Search Console.', 'ai-seo-autofix') . '</p>';
-        echo '</div>';
+        echo $this->render_heading(__('Growth', 'ai-seo-autofix'), __('Page 2 opportunities and quick wins from Search Console.', 'ai-seo-autofix'));
         echo '</div>';
         $tab = isset($_GET['tab']) ? sanitize_key((string) $_GET['tab']) : 'striking';
         if (!in_array($tab, array('striking', 'opportunities', 'map', 'low-ctr'), true)) {
@@ -1439,12 +1436,9 @@ class AISEO_Admin_UI {
         $risk_tier = isset($settings['risk_tier']) ? $settings['risk_tier'] : 'safe';
 
         echo '<div class="wrap aiseo-dashboard">';
+        echo '<hr class="wp-header-end">';
         echo '<div class="aiseo-header">';
-        echo '<div class="aiseo-title-block">';
-        echo $this->logo_markup();
-        echo '<h1>' . esc_html__('Settings', 'ai-seo-autofix') . '</h1>';
-        echo '<p>' . esc_html__('Configure API keys, automation, and schema preferences.', 'ai-seo-autofix') . '</p>';
-        echo '</div>';
+        echo $this->render_heading(__('Settings', 'ai-seo-autofix'), __('Configure API keys, automation, and schema preferences.', 'ai-seo-autofix'));
         echo '</div>';
         echo '<nav class="aiseo-tabs">';
         echo '<a href="' . esc_url(admin_url('admin.php?page=aiseo-dashboard')) . '">' . esc_html__('Overview', 'ai-seo-autofix') . '</a>';
@@ -1510,6 +1504,15 @@ class AISEO_Admin_UI {
             }
         }
         $gsc_primary_property = isset($settings['gsc_primary_property']) ? $settings['gsc_primary_property'] : '';
+        if ($gsc_connected && $this->db && (int) $this->db->count_gsc_properties(get_current_user_id()) === 0 && !get_transient('aiseo_gsc_property_sync_fail')) {
+            $sync = $this->sync_gsc_properties(new AISEO_GSC_Client($gsc_auth));
+            if (empty($sync['ok'])) {
+                set_transient('aiseo_gsc_property_sync_fail', '1', 10 * MINUTE_IN_SECONDS);
+            } else {
+                $settings = $this->get_settings();
+                $gsc_primary_property = isset($settings['gsc_primary_property']) ? $settings['gsc_primary_property'] : '';
+            }
+        }
         $gsc_properties = $this->db ? $this->db->get_gsc_properties(get_current_user_id(), 250) : array();
         $gsc_expires_at = '';
         if (!empty($gsc_tokens['created']) && !empty($gsc_tokens['expires_in'])) {
@@ -1590,7 +1593,6 @@ class AISEO_Admin_UI {
         echo '</select></td></tr>';
         echo '<tr><th scope="row">' . esc_html__('OpenAI API Key', 'ai-seo-autofix') . '</th><td><input type="text" name="openai_api_key" class="regular-text" value="' . esc_attr($openai_api_key) . '"></td></tr>';
         echo '<tr><th scope="row">' . esc_html__('Gemini API Key', 'ai-seo-autofix') . '</th><td><input type="text" name="gemini_api_key" class="regular-text" value="' . esc_attr($gemini_api_key) . '"></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('PageSpeed', 'ai-seo-autofix') . '</th><td>' . esc_html__('Core Web Vitals checks use the AISEO server. This site does not store a PageSpeed API key.', 'ai-seo-autofix') . '</td></tr>';
         echo '<tr><th scope="row">' . esc_html__('AI Auto-Apply', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="ai_auto_apply" value="1" ' . checked('1', $ai_auto_apply, false) . '> ' . esc_html__('Enable (default off: approval first)', 'ai-seo-autofix') . '</label></td></tr>';
         echo '<tr><th scope="row">' . esc_html__('Override Existing Yoast Meta', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="allow_override_existing_yoast_meta" value="1" ' . checked('1', $allow_override_yoast_meta, false) . '> ' . esc_html__('Allow AI to replace already-set Yoast title/meta description', 'ai-seo-autofix') . '</label></td></tr>';
         echo '</table>';
@@ -2621,14 +2623,20 @@ class AISEO_Admin_UI {
             $this->set_gsc_notice(false, sprintf(__('GSC connect failed: %s', 'ai-seo-autofix'), $gsc_error));
         } else {
             $scope_state = $gsc->has_write_scope_from_tokens(isset($result['tokens']) ? $result['tokens'] : array());
-            if (!empty($scope_state['known']) && empty($scope_state['has_write_scope'])) {
-                update_option('aiseo_gsc_write_scope_missing', '1', false);
-                $this->set_gsc_notice(false, __('GSC connected, but write scope missing. Reconnect and approve requested permissions.', 'ai-seo-autofix'));
-            } else {
-                update_option('aiseo_gsc_write_scope_missing', '0', false);
-                $this->set_gsc_notice(true, __('Google Search Console connected.', 'ai-seo-autofix'));
-            }
+            $scope_missing = !empty($scope_state['known']) && empty($scope_state['has_write_scope']);
+            update_option('aiseo_gsc_write_scope_missing', $scope_missing ? '1' : '0', false);
             AISEO_Utils::enable_external_requests();
+            delete_transient('aiseo_gsc_property_sync_fail');
+            $sync = $this->sync_gsc_properties($gsc);
+            if (!empty($sync['ok'])) {
+                $message = sprintf(__('Google Search Console connected. %d properties loaded.', 'ai-seo-autofix'), (int) $sync['count']);
+            } else {
+                $message = sprintf(__('Search Console connected, but properties could not be loaded: %s', 'ai-seo-autofix'), $sync['error']);
+            }
+            if ($scope_missing) {
+                $message .= ' ' . __('Write permission is missing. Reconnect and approve the requested access.', 'ai-seo-autofix');
+            }
+            $this->set_gsc_notice(!empty($sync['ok']) && !$scope_missing, $message);
         }
 
         wp_redirect(admin_url('admin.php?page=aiseo-settings'));
@@ -2647,13 +2655,21 @@ class AISEO_Admin_UI {
 
     public function handle_gsc_fetch_properties() {
         $this->guard('aiseo_gsc_fetch_properties');
-        $gsc = new AISEO_GSC_Client(new AISEO_Auth());
+        $sync = $this->sync_gsc_properties(new AISEO_GSC_Client(new AISEO_Auth()));
+        if (empty($sync['ok'])) {
+            $this->set_gsc_notice(false, sprintf(__('GSC fetch failed: %s', 'ai-seo-autofix'), $sync['error']));
+        } else {
+            $this->set_gsc_notice(true, sprintf(__('Fetched %d properties.', 'ai-seo-autofix'), (int) $sync['count']));
+        }
+        wp_redirect(admin_url('admin.php?page=aiseo-settings'));
+        exit;
+    }
+
+    private function sync_gsc_properties($gsc) {
         $result = $gsc->list_properties();
         if (empty($result['ok'])) {
-            $message = isset($result['error']) ? $result['error'] : __('Failed to fetch properties', 'ai-seo-autofix');
-            $this->set_gsc_notice(false, sprintf(__('GSC fetch failed: %s', 'ai-seo-autofix'), $message));
-            wp_redirect(admin_url('admin.php?page=aiseo-settings'));
-            exit;
+            $message = isset($result['error']) ? (string) $result['error'] : __('Failed to fetch properties', 'ai-seo-autofix');
+            return array('ok' => false, 'count' => 0, 'error' => $message);
         }
 
         $properties = array();
@@ -2665,13 +2681,12 @@ class AISEO_Admin_UI {
                 } elseif (is_array($site) && isset($site['siteUrl'])) {
                     $url = $site['siteUrl'];
                 }
-                if (!$url) {
+                if ($url === '') {
                     continue;
                 }
-                $type = strpos($url, 'sc-domain:') === 0 ? 'domain' : 'url-prefix';
                 $properties[] = array(
                     'property_url' => $url,
-                    'type' => $type
+                    'type' => strpos($url, 'sc-domain:') === 0 ? 'domain' : 'url-prefix'
                 );
             }
         }
@@ -2687,13 +2702,28 @@ class AISEO_Admin_UI {
             }
             $primary = isset($settings['gsc_primary_property']) ? (string) $settings['gsc_primary_property'] : '';
             if ($primary === '' || !in_array($primary, $known, true)) {
-                $settings['gsc_primary_property'] = isset($known[0]) ? $known[0] : '';
+                $settings['gsc_primary_property'] = $this->matching_property($known);
                 update_option('aiseo_settings', $settings, true);
             }
         }
-        $this->set_gsc_notice(true, sprintf(__('Fetched %d properties.', 'ai-seo-autofix'), (int) $count));
-        wp_redirect(admin_url('admin.php?page=aiseo-settings'));
-        exit;
+
+        return array('ok' => true, 'count' => (int) $count, 'error' => '');
+    }
+
+    private function matching_property($properties) {
+        $host = strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST));
+        $host = preg_replace('/^www\./', '', $host);
+        $fallback = isset($properties[0]) ? (string) $properties[0] : '';
+        if ($host === '') {
+            return $fallback;
+        }
+        foreach ($properties as $property) {
+            $value = strtolower((string) $property);
+            if (strpos($value, 'sc-domain:' . $host) === 0 || strpos($value, $host) !== false) {
+                return (string) $property;
+            }
+        }
+        return $fallback;
     }
 
     public function handle_llm_analyze_issue() {

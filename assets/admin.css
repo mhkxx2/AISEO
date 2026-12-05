@@ -42,29 +42,40 @@ Table of Contents:
 }
 
 .aiseo-title-block {
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
-  column-gap: 12px;
+  display: flex;
   align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.aiseo-title-copy {
+  min-width: 0;
+}
+
+.aiseo-title-copy h1 {
+  margin: 0;
+  padding: 0;
+  line-height: 1.2;
 }
 
 .aiseo-logo {
-  grid-row: 1 / span 2;
   width: 48px;
   height: 48px;
+  flex: 0 0 48px;
   border-radius: 12px;
 }
 
 .aiseo-logo--small {
   width: 20px;
   height: 20px;
+  flex: 0 0 20px;
   border-radius: 4px;
   vertical-align: text-bottom;
   margin-right: 6px;
 }
 
 .aiseo-title-block p {
-  margin: 6px 0 0;
+  margin: 4px 0 0;
   color: var(--aiseo-muted);
 }
 
