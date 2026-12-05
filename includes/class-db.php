@@ -168,7 +168,20 @@ class AISEO_DB {
         );
     }
 
+    public function close_issues_with_applied_fixes() {
+        $issues = $this->table('aiseo_issues');
+        $fixes = $this->table('aiseo_fixes');
+        $now = current_time('mysql');
+        $sql = "UPDATE $issues i
+            SET i.status = 'resolved', i.updated_at = %s
+            WHERE i.status IN ('new','open','pending')
+            AND EXISTS (SELECT 1 FROM $fixes f WHERE f.issue_id = i.id AND f.status = 'applied')
+            AND NOT EXISTS (SELECT 1 FROM $fixes f2 WHERE f2.issue_id = i.id AND f2.status IN ('pending','approved'))";
+        $this->wpdb->query($this->wpdb->prepare($sql, $now));
+    }
+
     public function get_issue_counts() {
+        $this->close_issues_with_applied_fixes();
         $table = $this->table('aiseo_issues');
         $rows = $this->wpdb->get_results("SELECT status, COUNT(*) as c FROM $table GROUP BY status");
         $counts = array();
@@ -185,6 +198,7 @@ class AISEO_DB {
     }
 
     public function get_open_issues($limit = 500) {
+        $this->close_issues_with_applied_fixes();
         $table = $this->table('aiseo_issues');
         $limit = (int) $limit;
         $sql = $this->wpdb->prepare(
@@ -195,6 +209,7 @@ class AISEO_DB {
     }
 
     public function get_issues_filtered($statuses, $types, $limit) {
+        $this->close_issues_with_applied_fixes();
         $table = $this->table('aiseo_issues');
         $limit = max(1, min(100, (int) $limit));
         $allowed = array('new', 'open', 'pending', 'resolved', 'ignored');

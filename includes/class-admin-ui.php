@@ -2775,6 +2775,9 @@ class AISEO_Admin_UI {
             'rollback_json' => AISEO_Utils::json_encode(isset($result['rollback']) ? $result['rollback'] : array()),
             'last_error' => null
         ));
+        if (!empty($fix['issue_id']) && $this->fix_engine && method_exists($this->fix_engine, 'mark_issue_resolved')) {
+            $this->fix_engine->mark_issue_resolved((int) $fix['issue_id'], __('Fix applied.', 'ai-seo-autofix'));
+        }
 
         wp_redirect(admin_url('admin.php?page=aiseo-fixes&applied=1'));
         exit;
@@ -2808,6 +2811,9 @@ class AISEO_Admin_UI {
             'rollback_at' => current_time('mysql'),
             'last_error' => null
         ));
+        if (!empty($fix['issue_id']) && $this->fix_engine && method_exists($this->fix_engine, 'reopen_issue')) {
+            $this->fix_engine->reopen_issue((int) $fix['issue_id']);
+        }
 
         wp_redirect(admin_url('admin.php?page=aiseo-fixes&rolled_back=1'));
         exit;
@@ -3087,6 +3093,9 @@ class AISEO_Admin_UI {
                 'last_error' => null
             ));
         }
+        if ($this->fix_engine && method_exists($this->fix_engine, 'mark_issue_resolved')) {
+            $this->fix_engine->mark_issue_resolved($issue_id, __('Fix applied.', 'ai-seo-autofix'));
+        }
 
         $this->set_llm_issue_notice(true, sprintf(__('Root apply completed for issue #%d.', 'ai-seo-autofix'), (int) $issue_id));
         wp_redirect(admin_url('admin.php?page=aiseo-issues'));
@@ -3149,6 +3158,9 @@ class AISEO_Admin_UI {
                 'rollback_json' => AISEO_Utils::json_encode(isset($result['rollback']) ? $result['rollback'] : array()),
                 'last_error' => null
             ));
+        }
+        if ($this->fix_engine && method_exists($this->fix_engine, 'mark_issue_resolved')) {
+            $this->fix_engine->mark_issue_resolved($issue_id, __('Fix applied.', 'ai-seo-autofix'));
         }
 
         $this->set_llm_issue_notice(true, sprintf(__('Apply Fix completed for issue #%d.', 'ai-seo-autofix'), (int) $issue_id));

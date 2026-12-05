@@ -452,11 +452,15 @@ class AISEO_MCP {
                 'rollback_json' => AISEO_Utils::json_encode(isset($result['rollback']) ? $result['rollback'] : array())
             ));
         }
+        if ($issue_id > 0 && $this->plugin->fix_engine && method_exists($this->plugin->fix_engine, 'mark_issue_resolved')) {
+            $this->plugin->fix_engine->mark_issue_resolved($issue_id, 'Fix applied.');
+        }
         return array('ok' => true, 'data' => array(
             'issue_id' => $issue_id,
             'fix_id' => (int) $fix_id,
             'fix_type' => $fix_type,
-            'applied' => true
+            'applied' => true,
+            'issue_status' => 'resolved'
         ));
     }
 
@@ -613,7 +617,11 @@ class AISEO_MCP {
             'rollback_json' => AISEO_Utils::json_encode(isset($result['rollback']) ? $result['rollback'] : array()),
             'last_error' => null
         ));
-        return array('ok' => true, 'data' => array('fix_id' => $fix_id, 'applied' => true));
+        $issue_id = isset($fix['issue_id']) ? (int) $fix['issue_id'] : 0;
+        if ($issue_id > 0 && $this->plugin->fix_engine && method_exists($this->plugin->fix_engine, 'mark_issue_resolved')) {
+            $this->plugin->fix_engine->mark_issue_resolved($issue_id, 'Fix applied.');
+        }
+        return array('ok' => true, 'data' => array('fix_id' => $fix_id, 'issue_id' => $issue_id, 'applied' => true, 'issue_status' => 'resolved'));
     }
 
     private function rollback_fix_id($arguments) {
@@ -636,7 +644,11 @@ class AISEO_MCP {
             'rollback_at' => current_time('mysql'),
             'last_error' => null
         ));
-        return array('ok' => true, 'data' => array('fix_id' => $fix_id, 'rolled_back' => true));
+        $issue_id = isset($fix['issue_id']) ? (int) $fix['issue_id'] : 0;
+        if ($issue_id > 0 && $this->plugin->fix_engine && method_exists($this->plugin->fix_engine, 'reopen_issue')) {
+            $this->plugin->fix_engine->reopen_issue($issue_id);
+        }
+        return array('ok' => true, 'data' => array('fix_id' => $fix_id, 'issue_id' => $issue_id, 'rolled_back' => true, 'issue_status' => 'open'));
     }
 
     private function apply_safe_fixes() {

@@ -2852,6 +2852,10 @@ class AISEO_Issue_Engine {
             ));
         }
 
+        if ($this->fix_engine && method_exists($this->fix_engine, 'mark_issue_resolved')) {
+            $this->fix_engine->mark_issue_resolved((int) $issue['id'], __('Fix applied.', 'ai-seo-autofix'));
+        }
+
         return array('ok' => true);
     }
 

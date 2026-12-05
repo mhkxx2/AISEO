@@ -390,6 +390,7 @@ class AISEO_Fix_Engine {
                 'rollback_json' => AISEO_Utils::json_encode(isset($applied['rollback']) ? $applied['rollback'] : array()),
                 'last_error' => null
             ));
+            $this->mark_issue_resolved((int) $issue_data['id'], __('Fix applied.', 'ai-seo-autofix'));
             if ($fix_type === 'REDIRECT_301' && !empty($fix_payload['action']['redirect_target'])) {
                 $this->update_internal_links_for_redirect($issue_data['url'], $fix_payload['action']['redirect_target']);
                 $results['redirects_created'] += 1;
@@ -1285,7 +1286,7 @@ class AISEO_Fix_Engine {
         return $affected > 0 ? $affected : 0;
     }
 
-    private function mark_issue_resolved($issue_id, $note = '') {
+    public function mark_issue_resolved($issue_id, $note = '') {
         $issue_id = (int) $issue_id;
         if ($issue_id <= 0) {
             return false;
@@ -1306,6 +1307,22 @@ class AISEO_Fix_Engine {
             'recommended_fix_type' => 'NO_ACTION',
             'evidence' => $evidence
         ));
+        return true;
+    }
+
+    public function reopen_issue($issue_id) {
+        $issue_id = (int) $issue_id;
+        if ($issue_id <= 0) {
+            return false;
+        }
+        $issue = $this->db->get_issue($issue_id);
+        if (empty($issue) || !is_array($issue)) {
+            return false;
+        }
+        if ((string) $issue['status'] !== 'resolved') {
+            return false;
+        }
+        $this->db->update_issue($issue_id, array('status' => 'open'));
         return true;
     }
 
