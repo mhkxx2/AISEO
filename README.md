@@ -15,7 +15,7 @@ The overall design is strong for a production plugin because it separates detect
 
 ## Core Capabilities
 
-- Connects to Google Search Console with OAuth and stores available properties.
+- Connects to Google Search Console with one click through auth.mudassar.net. A site can still paste its own Google Cloud client if it wants a separate app.
 - Inspects URLs and classifies indexing and coverage problems from GSC.
 - Pulls Search Analytics data to identify striking-distance queries, low CTR opportunities, content gaps, and content decay signals.
 - Detects sitemap errors, robots.txt conflicts, orphan pages, missing metadata, missing schema, and Core Web Vitals issues.

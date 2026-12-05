@@ -235,11 +235,9 @@ class AISEO_Admin_UI {
         $gsc_auth = new AISEO_Auth();
         $gsc_tokens = $gsc_auth->get_tokens();
         $gsc_connected = !empty($gsc_tokens['access_token']);
-        $gsc_client_id = isset($settings['gsc_client_id']) ? $settings['gsc_client_id'] : '';
-        $gsc_client_secret = isset($settings['gsc_client_secret']) ? $settings['gsc_client_secret'] : '';
         $gsc_connect_url = '';
-        if (!$gsc_connected && $gsc_client_id !== '' && $gsc_client_secret !== '') {
-            $state = wp_generate_password(12, false);
+        if (!$gsc_connected) {
+            $state = wp_generate_password(24, false);
             set_transient('aiseo_gsc_oauth_state', $state, 10 * MINUTE_IN_SECONDS);
             $gsc_client = new AISEO_GSC_Client($gsc_auth);
             $auth_url = $gsc_client->get_auth_url($state);
@@ -391,7 +389,7 @@ class AISEO_Admin_UI {
             if ($gsc_connect_url !== '') {
                 echo '<a class="aiseo-btn aiseo-btn--primary aiseo-btn--pulse" href="' . esc_url($gsc_connect_url) . '">' . esc_html__('Connect GSC', 'ai-seo-autofix') . '</a>';
             } else {
-                echo '<a class="aiseo-btn aiseo-btn--ghost" href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Add GSC Credentials', 'ai-seo-autofix') . '</a>';
+                echo '<a class="aiseo-btn aiseo-btn--ghost" href="' . esc_url(admin_url('admin.php?page=aiseo-settings')) . '">' . esc_html__('Connect GSC', 'ai-seo-autofix') . '</a>';
             }
             echo '</div>';
         }
@@ -1425,10 +1423,11 @@ class AISEO_Admin_UI {
         }
 
         echo '<table class="form-table aiseo-form-table">';
-        echo '<tr><th scope="row">' . esc_html__('Client ID', 'ai-seo-autofix') . '</th><td><input type="text" name="gsc_client_id" class="regular-text" value="' . esc_attr($gsc_client_id) . '"></td></tr>';
+        echo '<tr><th scope="row">' . esc_html__('Client ID', 'ai-seo-autofix') . '</th><td><input type="text" name="gsc_client_id" class="regular-text" value="' . esc_attr($gsc_client_id) . '">';
+        echo '<p class="description">' . esc_html__('Optional. Leave Client ID and Client Secret empty to connect with one click. Fill both only if this site should use your own Google Cloud app.', 'ai-seo-autofix') . '</p></td></tr>';
         echo '<tr><th scope="row">' . esc_html__('Client Secret', 'ai-seo-autofix') . '</th><td><input type="text" name="gsc_client_secret" class="regular-text" value="' . esc_attr($gsc_client_secret) . '"></td></tr>';
         echo '<tr><th scope="row">' . esc_html__('Redirect URI', 'ai-seo-autofix') . '</th><td><input type="text" name="gsc_redirect_uri" class="regular-text" value="' . esc_attr($gsc_redirect_uri) . '">';
-        echo '<p class="description">' . sprintf(esc_html__('Use this redirect URI in your Google Cloud OAuth consent screen. Default: %s', 'ai-seo-autofix'), esc_html($default_redirect_uri)) . '</p>';
+        echo '<p class="description">' . sprintf(esc_html__('Used only with your own Google Cloud app. Default: %s', 'ai-seo-autofix'), esc_html($default_redirect_uri)) . '</p>';
         echo '</td></tr>';
         echo '<tr><th scope="row">' . esc_html__('Status', 'ai-seo-autofix') . '</th><td>';
         if ($gsc_connected) {
@@ -1459,27 +1458,22 @@ class AISEO_Admin_UI {
         echo '<p class="description">' . esc_html__('GSC detection aur sitemap submission ke liye required.', 'ai-seo-autofix') . '</p></td></tr>';
         echo '</table>';
 
-        if ($gsc_client_id && $gsc_client_secret) {
-            $state = wp_generate_password(12, false);
-            set_transient('aiseo_gsc_oauth_state', $state, 10 * MINUTE_IN_SECONDS);
-            $gsc_client = new AISEO_GSC_Client($gsc_auth);
-            $auth_url = $gsc_client->get_auth_url($state);
-            echo '<div class="aiseo-inline-actions">';
-            if (!empty($auth_url['ok']) && !empty($auth_url['url'])) {
-                echo '<a class="button button-primary" href="' . esc_url($auth_url['url']) . '">' . esc_html__('Connect Google Search Console', 'ai-seo-autofix') . '</a>';
-            } else {
-                $auth_error = isset($auth_url['error']) ? $auth_url['error'] : 'unknown';
-                echo '<span class="aiseo-text-danger">' . sprintf(esc_html__('GSC auth URL error: %s', 'ai-seo-autofix'), esc_html($auth_error)) . '</span>';
-            }
-            if ($gsc_connected) {
-                // Keep settings form valid HTML: do not nest form tags inside the main settings form.
-                echo $this->simple_action_link('aiseo_gsc_fetch_properties', __('Fetch Properties', 'ai-seo-autofix'));
-                echo $this->simple_action_link('aiseo_gsc_disconnect', __('Disconnect GSC', 'ai-seo-autofix'));
-            }
-            echo '</div>';
+        $state = wp_generate_password(24, false);
+        set_transient('aiseo_gsc_oauth_state', $state, 10 * MINUTE_IN_SECONDS);
+        $gsc_client = new AISEO_GSC_Client($gsc_auth);
+        $auth_url = $gsc_client->get_auth_url($state);
+        echo '<div class="aiseo-inline-actions">';
+        if (!empty($auth_url['ok']) && !empty($auth_url['url'])) {
+            echo '<a class="button button-primary" href="' . esc_url($auth_url['url']) . '">' . esc_html__('Connect Google Search Console', 'ai-seo-autofix') . '</a>';
         } else {
-            echo '<p class="description">' . esc_html__('Add Client ID/Secret to enable the connect button.', 'ai-seo-autofix') . '</p>';
+            $auth_error = isset($auth_url['error']) ? $auth_url['error'] : 'unknown';
+            echo '<span class="aiseo-text-danger">' . sprintf(esc_html__('GSC auth URL error: %s', 'ai-seo-autofix'), esc_html($auth_error)) . '</span>';
         }
+        if ($gsc_connected) {
+            echo $this->simple_action_link('aiseo_gsc_fetch_properties', __('Fetch Properties', 'ai-seo-autofix'));
+            echo $this->simple_action_link('aiseo_gsc_disconnect', __('Disconnect GSC', 'ai-seo-autofix'));
+        }
+        echo '</div>';
 
         echo '</div>';
 
@@ -2525,15 +2519,16 @@ class AISEO_Admin_UI {
             exit;
         }
 
+        $broker_code = isset($_GET['broker_code']) ? sanitize_text_field(wp_unslash($_GET['broker_code'])) : '';
         $code = isset($_GET['code']) ? sanitize_text_field(wp_unslash($_GET['code'])) : '';
-        if ($code === '') {
+        if ($broker_code === '' && $code === '') {
             $this->set_gsc_notice(false, __('Missing OAuth code.', 'ai-seo-autofix'));
             wp_redirect(admin_url('admin.php?page=aiseo-settings'));
             exit;
         }
 
         $gsc = new AISEO_GSC_Client(new AISEO_Auth());
-        $result = $gsc->exchange_code($code);
+        $result = $broker_code !== '' ? $gsc->redeem_broker_code($broker_code) : $gsc->exchange_code($code);
         if (empty($result['ok'])) {
             $gsc_error = isset($result['error']) ? $result['error'] : __('Unknown error', 'ai-seo-autofix');
             $this->set_gsc_notice(false, sprintf(__('GSC connect failed: %s', 'ai-seo-autofix'), $gsc_error));

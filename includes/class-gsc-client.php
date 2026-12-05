@@ -11,6 +11,7 @@ class AISEO_GSC_Client {
     const TOKEN_URL = 'https://oauth2.googleapis.com/token';
     const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
     const API_BASE = 'https://www.googleapis.com/webmasters/v3';
+    const BROKER_BASE = 'https://auth.mudassar.net';
     const URL_INSPECTION_ENDPOINT = 'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect';
     const DATA_LAG_DAYS = 3;
     const METRICS_CAUTION_START = '2025-05-13';
@@ -307,7 +308,7 @@ class AISEO_GSC_Client {
         }
 
         if ($client_id === '' || $client_secret === '') {
-            return array('ok' => false, 'error' => __('Missing GSC client credentials', 'ai-seo-autofix'));
+            return $this->broker_auth_url($state);
         }
 
         $params = array(
@@ -323,6 +324,38 @@ class AISEO_GSC_Client {
         }
 
         return array('ok' => true, 'url' => self::AUTH_URL . '?' . http_build_query($params));
+    }
+
+    public function redeem_broker_code($broker_code) {
+        $broker_code = trim((string) $broker_code);
+        if (!preg_match('/^[0-9a-f-]{36}$/i', $broker_code)) {
+            return array('ok' => false, 'error' => __('Invalid connection code.', 'ai-seo-autofix'));
+        }
+        if (!$this->external_requests_allowed()) {
+            return array('ok' => false, 'error' => __('External API requests are disabled in settings.', 'ai-seo-autofix'));
+        }
+
+        $resp = wp_remote_post($this->broker_base() . '/gsc/token', array(
+            'timeout' => 30,
+            'headers' => array(
+                'Content-Type' => 'application/json',
+                'Accept' => 'application/json'
+            ),
+            'body' => wp_json_encode(array('broker_code' => $broker_code))
+        ));
+        $parsed = $this->handle_api_response($resp);
+        if (empty($parsed['ok'])) {
+            return $parsed;
+        }
+        $token = isset($parsed['data']) && is_array($parsed['data']) ? $parsed['data'] : array();
+        if (empty($token['access_token'])) {
+            $message = !empty($token['error']) ? (string) $token['error'] : __('Missing access token', 'ai-seo-autofix');
+            return array('ok' => false, 'error' => $message);
+        }
+        $token['created'] = time();
+        $token['auth_via'] = 'broker';
+        $this->auth->save_tokens($token);
+        return array('ok' => true, 'tokens' => $token);
     }
 
     public function exchange_code($code) {
@@ -564,10 +597,12 @@ class AISEO_GSC_Client {
 
     private function refresh_access_token($refresh_token) {
         $settings = $this->get_settings();
+        $stored = $this->auth->get_tokens();
+        $via = isset($stored['auth_via']) ? (string) $stored['auth_via'] : '';
         $client_id = isset($settings['gsc_client_id']) ? trim((string) $settings['gsc_client_id']) : '';
         $client_secret = isset($settings['gsc_client_secret']) ? trim((string) $settings['gsc_client_secret']) : '';
-        if ($client_id === '' || $client_secret === '') {
-            return array('ok' => false, 'error' => __('Missing GSC client credentials', 'ai-seo-autofix'));
+        if ($via === 'broker' || $client_id === '' || $client_secret === '') {
+            return $this->refresh_with_broker($refresh_token, $stored);
         }
 
         $body = array(
@@ -586,5 +621,60 @@ class AISEO_GSC_Client {
             $token['created'] = time();
         }
         return $token;
+    }
+
+    private function broker_auth_url($state) {
+        $return = admin_url('admin-post.php?action=aiseo_gsc_oauth');
+        if (stripos($return, 'https://') !== 0) {
+            return array('ok' => false, 'error' => __('Search Console connect requires an HTTPS site.', 'ai-seo-autofix'));
+        }
+        $params = array('return_url' => $return);
+        if ($state !== '') {
+            $params['state'] = $state;
+        }
+        return array(
+            'ok' => true,
+            'url' => $this->broker_base() . '/gsc/start?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986)
+        );
+    }
+
+    private function refresh_with_broker($refresh_token, $previous) {
+        if (!$this->external_requests_allowed()) {
+            return array('ok' => false, 'error' => __('External API requests are disabled in settings.', 'ai-seo-autofix'));
+        }
+        $resp = wp_remote_post($this->broker_base() . '/gsc/refresh', array(
+            'timeout' => 30,
+            'headers' => array(
+                'Content-Type' => 'application/json',
+                'Accept' => 'application/json'
+            ),
+            'body' => wp_json_encode(array('refresh_token' => $refresh_token))
+        ));
+        $parsed = $this->handle_api_response($resp);
+        if (empty($parsed['ok'])) {
+            return $parsed;
+        }
+        $token = isset($parsed['data']) && is_array($parsed['data']) ? $parsed['data'] : array();
+        if (empty($token['access_token'])) {
+            return array('ok' => false, 'error' => __('Access token expired', 'ai-seo-autofix'));
+        }
+        if (empty($token['refresh_token']) && !empty($previous['refresh_token'])) {
+            $token['refresh_token'] = $previous['refresh_token'];
+        }
+        if (empty($token['scope']) && !empty($previous['scope'])) {
+            $token['scope'] = $previous['scope'];
+        }
+        $token['created'] = time();
+        $token['auth_via'] = 'broker';
+        return $token;
+    }
+
+    private function broker_base() {
+        $base = apply_filters('aiseo_gsc_broker_url', self::BROKER_BASE);
+        $base = is_string($base) ? trim($base) : '';
+        if ($base === '' || stripos($base, 'https://') !== 0) {
+            $base = self::BROKER_BASE;
+        }
+        return rtrim($base, '/');
     }
 }
