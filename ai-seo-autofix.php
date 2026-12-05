@@ -1,8 +1,9 @@
 <?php
 /**
- * Plugin Name: AI SEO AutoFix (GSC + Yoast Compatible)
- * Description: GSC-aware issue classifier and safe fix engine with Yoast integration.
- * Version: 0.1.25
+ * Plugin Name: AI SEO AutoFix
+ * Plugin URI: https://github.com/mhkxx2/AISEO
+ * Description: Find and fix Google Search Console SEO issues in WordPress. Yoast compatible, with AI content and an MCP connector for Cursor, Claude, Codex, Grok, and Antigravity.
+ * Version: 0.1.26
  * Author: Mudassar Hussain
  * Author URI: https://mudassar.net/
  * Update URI: https://github.com/mhkxx2/AISEO
@@ -16,7 +17,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('AISEO_AUTOFIX_VERSION', '0.1.25');
+define('AISEO_AUTOFIX_VERSION', '0.1.26');
 if (!defined('AISEO_GITHUB_REPO')) {
     define('AISEO_GITHUB_REPO', 'mhkxx2/AISEO');
 }

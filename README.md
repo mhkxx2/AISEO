@@ -1,292 +1,195 @@
 # AI SEO AutoFix
 
-AI SEO AutoFix is a WordPress plugin that detects SEO issues, records them in a structured issue log, recommends fixes, and can apply selected changes directly inside WordPress. The plugin combines Google Search Console, PageSpeed Insights, optional AI providers, Yoast-aware metadata handling, and a rollback-capable fix engine.
+WordPress plugin that finds Google Search Console problems and applies safe SEO fixes, with Yoast support, AI content, and an MCP connector.
 
-## Executive Summary
+![AI SEO AutoFix feature image](assets/banner-1544x500.png)
 
-This codebase is built as a modular SEO operations plugin rather than a simple settings add-on. It has four clear layers:
+**Author:** [Mudassar Hussain](https://mudassar.net/) · **Repository:** [github.com/mhkxx2/AISEO](https://github.com/mhkxx2/AISEO)
 
-- Data collection from Google Search Console, PageSpeed Insights, WordPress content, and robots.txt.
-- Issue detection and classification inside a dedicated issue engine.
-- Fix generation and application through a controlled fix engine.
-- Admin review, approval, rollback, and reporting through a custom WordPress admin UI.
+## What it does
 
-The overall design is strong for a production plugin because it separates detection, storage, UI, and fix execution into distinct classes, and it stores rollback data for supported changes.
+AI SEO AutoFix reads a WordPress site the way Search Console sees it. It records indexing, sitemap, metadata, schema, and content problems, then stores a fix that can be approved, applied, and rolled back.
 
-## Core Capabilities
+- Connect Google Search Console in one click. Properties load after the account connects.
+- PageSpeed checks run through the AISEO server. The site does not need its own PageSpeed key.
+- Detect striking-distance queries, low-CTR pages, content gaps, content decay, missing titles and descriptions, orphan pages, robots.txt conflicts, sitemap errors, and Core Web Vitals warnings.
+- Apply redirects, canonicals, index directives, titles, descriptions, intro copy, content sections, schema, and image alt text. Applied changes keep a rollback.
+- Work with Yoast SEO for title, meta description, canonical, robots, and schema. Product schema can use WooCommerce.
+- Onboarding starts on activation and stays in the admin notices until Search Console is connected.
+- New versions install from this GitHub repository. Auto-updates are on unless you turn them off on the Plugins screen.
 
-- Connects to Google Search Console with one click through auth.mudassar.net. A site can still paste its own Google Cloud client if it wants a separate app.
-- Inspects URLs and classifies indexing and coverage problems from GSC.
-- Pulls Search Analytics data to identify striking-distance queries, low CTR opportunities, content gaps, and content decay signals.
-- Detects sitemap errors, robots.txt conflicts, orphan pages, missing metadata, missing schema, and Core Web Vitals issues.
-- Supports AI-assisted issue analysis with OpenAI or Gemini.
-- Applies supported fixes such as redirects, canonical overrides, robots changes, metadata updates, intro updates, content expansion, schema insertion, and image alt updates.
-- Stores fix payloads and rollback metadata in custom database tables.
-- Integrates with Yoast SEO when available.
-- Schedules recurring audits with WP-Cron.
-- Includes a GitHub-based updater for release delivery.
+## AI providers
 
-## What The Plugin Detects
+Choose one provider in **AI SEO AutoFix → Settings**.
 
-Based on the current implementation, the plugin can surface issues and opportunities in areas such as:
+| Provider | Key | Model |
+| --- | --- | --- |
+| OpenAI | API key | Default model |
+| Gemini | API key | Default model |
+| Claude | [console.anthropic.com/settings/keys](https://console.anthropic.com/settings/keys) | Loaded from Claude after you save the key |
+| DeepSeek | [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys) | Loaded from DeepSeek after you save the key |
+| Grok | [grok.com/dashboard/api-keys](https://grok.com/dashboard/api-keys) | Loaded from `https://api.x.ai/v1/models` |
 
-- GSC indexing and coverage states, including accidental `noindex`, canonical mismatches, alternate canonical cases, redirects, 404s, soft 404s, and discovered or crawled but not indexed URLs.
-- Sitemap fetch or sitemap submit failures.
-- Robots.txt blocking conflicts.
-- Missing or weak SEO title and meta description data.
-- Missing structured data for articles, FAQs, products, and local business pages.
-- Orphan pages with no detected internal inbound links.
-- PageSpeed-based LCP and CLS warnings.
-- Growth signals including striking-distance keywords, low CTR pages, content gaps, and content decay.
-- Security-oriented signals such as suspicious hacked URL spikes.
+**Refresh models** loads the list again. Image, video, and voice models are left out of the Grok list. Pick the model this site should use. If none is selected, the plugin uses a current text model for that provider.
 
-## Fixes Supported By The Engine
+## MCP connector
 
-The fix engine currently contains handlers for:
+Every site running the plugin has its own connector:
 
-- `REDIRECT_301`
-- `CANONICAL_OVERRIDE`
-- `NOINDEX_TO_INDEX`
-- `INDEX_TO_NOINDEX`
-- `META_TAG_UPDATE`
-- `INTRO_UPDATE`
-- `SHORT_DESC_UPDATE`
-- `CONTENT_EXPANSION`
-- `SCHEMA_JSONLD`
-- `SCHEMA_PRODUCT`
-- `SCHEMA_LOCALBIZ`
-- `IMAGE_ALT_UPDATE`
-- Internal link updates for redirect cleanup
+`https://your-site.com/wp-json/aiseo/v1/mcp`
 
-Rollback support is implemented for the major content and metadata-changing fix types.
+Generate the token in **Settings → MCP connector**. Send it on every request:
 
-## Architecture Overview
+`Authorization: Bearer YOUR_TOKEN`
 
-| Module | Responsibility |
+The token can list issues, run scans, generate content, apply fixes, and roll them back. It has the same reach as a plugin administrator. It does not reveal Search Console tokens or AI API keys.
+
+| Tool | What it does |
 | --- | --- |
-| `ai-seo-autofix.php` | Plugin bootstrap, constants, autoload check, class loading, hooks |
-| `includes/class-plugin.php` | Main service container and plugin lifecycle |
-| `includes/class-admin-ui.php` | Admin pages, actions, notices, forms, AJAX handlers |
-| `includes/class-db.php` | Custom tables and issue/fix persistence |
-| `includes/class-gsc-client.php` | Google Search Console OAuth and API calls |
-| `includes/class-issue-engine.php` | Detection pipelines, issue classification, AI analysis, fix proposal flow |
-| `includes/class-fix-engine.php` | Safe fix execution, redirect handling, rollback logic |
-| `includes/class-llm-client.php` | OpenAI and Gemini request handling and prompt helpers |
-| `includes/class-yoast-integration.php` | Yoast canonical, robots, schema, and meta compatibility |
-| `includes/class-robots-checker.php` | Robots.txt fetch, parse, and block detection |
-| `includes/class-scheduler.php` | WP-Cron registration and recurring jobs |
-| `includes/class-updater.php` | GitHub release update integration |
-| `uninstall.php` | Conditional cleanup of tables, options, transients, and plugin meta |
+| `site_status` | Site, Search Console connection, AI provider, and open issue counts |
+| `list_issues` | Open issues, with status, type, and limit filters |
+| `get_issue` | One issue, including evidence and saved AI analysis |
+| `list_fixes` | Recent fix-log rows |
+| `run_scan` | `daily`, `growth`, `robots`, `schema`, `meta`, `performance`, `cwv`, or `sitemap` |
+| `analyze_issue` | Generate a fix and save it. Does not change the live page |
+| `generate_content` | Write text with the provider selected in Settings |
+| `generate_gap_section` | Write a content-gap section. Set `apply` to insert it |
+| `apply_issue_fix` | Analyze if needed, apply the fix, and store a rollback |
+| `apply_fix` | Apply a pending or approved fix by ID |
+| `rollback_fix` | Roll back an applied fix |
+| `apply_safe_fixes` | Run the safe-fix pass |
+| `ping_sitemap` | Ping Google and flush permalinks |
 
-## Admin Areas
+Settings includes a copy-ready config for each client.
 
-The plugin registers a dedicated admin menu with these sections:
+**Grok.** Settings → Connectors or MCP → add a custom remote server. Paste the connector URL and the Bearer header.
+
+**Cursor.** Settings → MCP → HTTP server, or `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "aiseo": {
+      "url": "https://your-site.com/wp-json/aiseo/v1/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_TOKEN"
+      }
+    }
+  }
+}
+```
+
+**Claude.** Claude.ai or Claude Desktop → Settings → Connectors → Add custom connector. Claude Code:
+
+```bash
+claude mcp add --transport http aiseo https://your-site.com/wp-json/aiseo/v1/mcp --header "Authorization: Bearer YOUR_TOKEN"
+```
+
+**Codex.** Add this to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.aiseo]
+url = "https://your-site.com/wp-json/aiseo/v1/mcp"
+
+[mcp_servers.aiseo.http_headers]
+Authorization = "Bearer YOUR_TOKEN"
+```
+
+**Antigravity.** Save this as `~/.gemini/antigravity/mcp_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "aiseo": {
+      "type": "http",
+      "url": "https://your-site.com/wp-json/aiseo/v1/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_TOKEN"
+      }
+    }
+  }
+}
+```
+
+## Install
+
+1. Download this repository and place it in `wp-content/plugins/ai-seo-autofix`, or install the update from the Plugins screen once the plugin is already active.
+2. Activate **AI SEO AutoFix**.
+3. Finish the setup notice, then open **AI SEO AutoFix → Settings**.
+4. Connect Google Search Console and choose the property.
+5. Add one AI provider key and select its model.
+6. Leave **Allow External API Calls** on. Search Console, PageSpeed, and AI requests stay off while it is unchecked.
+
+WordPress 6.0+ and PHP 7.4+ are required.
+
+## Logo
+
+Use these files when the plugin, a site, or a social post needs the mark. The square logo is the same mark shown in WordPress admin.
+
+| Use | File |
+| --- | --- |
+| Square logo, 512 px | [assets/logo.png](assets/logo.png) |
+| Plugin icon, 256 px | [assets/icon-256x256.png](assets/icon-256x256.png) |
+| Plugin icon, 128 px | [assets/icon-128x128.png](assets/icon-128x128.png) |
+| Feature image, 1544×500 | [assets/banner-1544x500.png](assets/banner-1544x500.png) |
+| Feature image, 772×250 | [assets/banner-772x250.png](assets/banner-772x250.png) |
+| Social image, 1280×720 | [assets/feature-1280x720.jpg](assets/feature-1280x720.jpg) |
+
+![AI SEO AutoFix logo](assets/logo.png)
+
+## Admin
 
 - Dashboard
 - Issues
 - Fix Log
-- Growth
+- Growth, including Quick Win and Low CTR
 - Settings
 
-It also adds a WordPress dashboard widget for quick SEO health visibility.
+A dashboard widget shows SEO health from wp-admin home.
 
-Settings includes an MCP connector. Generate a token there, then point your AI client at `https://your-site/wp-json/aiseo/v1/mcp` with `Authorization: Bearer YOUR_TOKEN`. The connector can list issues, run scans, generate content, and apply or roll back fixes. The token has the same reach as a plugin administrator, so keep it private.
+## Fixes
 
-## Scheduled Workflows
+The fix engine can apply `REDIRECT_301`, `CANONICAL_OVERRIDE`, `NOINDEX_TO_INDEX`, `INDEX_TO_NOINDEX`, `META_TAG_UPDATE`, `INTRO_UPDATE`, `SHORT_DESC_UPDATE`, `CONTENT_EXPANSION`, `SCHEMA_JSONLD`, `SCHEMA_PRODUCT`, `SCHEMA_LOCALBIZ`, and `IMAGE_ALT_UPDATE`. Content and metadata changes store rollback data.
 
-The scheduler registers two recurring jobs, both targeted for 3:00 AM WordPress site time.
+Safe fixes stay separate from broader AI recommendations. AI Auto-Apply is off until you turn it on. External requests are a setting. Uninstall cleanup is off until you turn it on.
 
-### Daily Pipeline
+## Scheduled work
 
-The daily pipeline currently runs:
+Both jobs are aimed at 3:00 AM in the site timezone.
 
-- GSC issue detection
-- 404 redirect suggestion generation
-- Schema detection
-- Missing metadata detection
-- Orphan page detection
-- Core Web Vitals detection
-- Daily AI analysis and optional fix proposal/application
-- Sitemap submission
+The daily job checks Search Console issues, 404 redirect suggestions, schema, missing metadata, orphan pages, Core Web Vitals, AI analysis, and the sitemap. The weekly job checks striking-distance queries, low CTR, content gaps, and content decay.
 
-### Weekly Pipeline
+Search Analytics windows end three days before today, because the newest Search Console rows are still changing. A sitemap that Google has not downloaded yet is not treated as a fetch failure.
 
-The weekly pipeline currently runs:
+## Requirements for AI and Search Console
 
-- Striking-distance and growth opportunity detection from GSC performance data
-- Content-decay detection against the previous equal-length period
+- An administrator account.
+- **Allow External API Calls** enabled.
+- A connected Search Console property for GSC reports.
+- One provider key for AI analysis and content. OpenAI, Gemini, Claude, DeepSeek, or Grok.
 
-Search Analytics windows end three days before today, because Search Console performance data is not final for the most recent days. Sitemap status uses the API `isPending`, `errors`, and `warnings` fields. A sitemap that has not been downloaded yet is not treated as a fetch failure.
+Yoast SEO is optional. WooCommerce is optional and improves product schema.
 
-## Requirements
+## Data
 
-- WordPress `6.0+`
-- PHP `7.4+`
-- Administrator access for configuration and approval workflows
-- Google Search Console OAuth credentials for GSC-powered features
-- OpenAI or Gemini API key for AI-assisted analysis and content suggestions
-- Google PageSpeed Insights API key for CWV checks
+Activation creates `aiseo_gsc_properties`, `aiseo_snapshots`, `aiseo_issues`, `aiseo_fixes`, and `aiseo_settings`, using the site table prefix. Issues store severity, URL, evidence, recommended fix, and status. Fixes store the action, rollback, status, and error. With **Delete Data on Uninstall** enabled, uninstall removes those tables, options, transients, cron hooks, and `_aiseo_*` post meta.
 
-Optional ecosystem dependencies:
+## Code map
 
-- Yoast SEO for deeper metadata, canonical, robots, redirect, and schema interoperability
-- WooCommerce for richer product schema generation
-
-## Installation
-
-1. Copy the plugin into `wp-content/plugins/ai-seo-autofix`.
-2. Activate the plugin from WordPress Admin.
-3. On activation, the plugin creates its custom tables and schedules its recurring jobs.
-4. Open `AI SEO AutoFix -> Settings` and complete the required configuration.
-
-## Initial Configuration
-
-### 1. Google Search Console
-
-To enable GSC-based auditing:
-
-1. Create OAuth credentials in Google Cloud.
-2. Use the plugin's redirect URL in your Google Cloud OAuth setup:
-   `https://your-site.com/wp-admin/admin-post.php?action=aiseo_gsc_oauth`
-3. Enter `Client ID`, `Client Secret`, and `Redirect URI` in plugin settings.
-4. Connect Google Search Console.
-5. Fetch properties.
-6. Select the primary property to audit.
-
-Note: sitemap submission requires GSC write scope, not only read scope.
-
-### 2. AI Provider
-
-To enable AI-assisted analysis:
-
-1. Choose `OpenAI` or `Gemini`.
-2. Add the matching API key.
-3. Run the built-in AI test from the Settings screen.
-4. Optionally enable `AI Auto-Apply` if you want AI-generated fixes to be applied automatically when valid.
-
-### 3. PageSpeed Insights
-
-Add a `PageSpeed API Key` if you want the plugin to run LCP and CLS checks.
-
-### 4. Data And Privacy
-
-The plugin intentionally gates all network activity behind a setting:
-
-- `Allow External API Calls` must be enabled for GSC, PageSpeed, AI providers, and update checks.
-
-This is important because many workflows will remain inactive until outbound requests are allowed.
-
-### 5. Schema Settings
-
-The plugin includes schema configuration for:
-
-- Product schema
-- LocalBusiness schema
-
-For local business output, the plugin can use:
-
-- Business name
-- Phone
-- Street
-- City
-- Region
-- Postal code
-- Country code
-- Opening hours
-- Price range
-- Latitude and longitude
-- Contact page slug
-
-## Safety Model
-
-The plugin is designed with a conservative fix model:
-
-- Safe fixes are separated from broader AI-generated recommendations.
-- Fixes are stored before application instead of being applied invisibly.
-- Rollback payloads are saved for supported changes.
-- Alternate canonical auto-redirects are limited to safe variant patterns such as AMP, mobile, and tracking URLs, while excluding pagination and filter URLs.
-- Yoast integration can be toggled on or off.
-- External requests are opt-in.
-- Uninstall cleanup is opt-in.
-
-## Database Footprint
-
-On activation, the plugin creates these tables:
-
-- `wp_aiseo_gsc_properties`
-- `wp_aiseo_snapshots`
-- `wp_aiseo_issues`
-- `wp_aiseo_fixes`
-- `wp_aiseo_settings`
-
-The exact prefix depends on the site's WordPress table prefix.
-
-The uninstall routine can also remove legacy or extended plugin tables if they exist, such as keyword and SERP-tracking tables.
-
-## Data Lifecycle
-
-- Issues are stored with severity, URL, evidence JSON, recommended fix type, and status.
-- Fixes are stored with action JSON, rollback JSON, status, timestamps, and error details.
-- Post-level metadata is used for runtime overrides such as custom SEO title, meta description, and schema JSON-LD.
-- If `Delete Data on Uninstall` is enabled, the plugin removes its tables, options, transients, cron hooks, and `_aiseo_*` post meta during uninstall.
-
-## Yoast SEO Compatibility
-
-When Yoast is active, the plugin can:
-
-- Override canonical output
-- Override robots directives
-- Read and update Yoast title, meta description, and focus keyword values
-- Inject schema nodes into Yoast's schema graph
-- Attempt redirect manager integration where available
-
-If Yoast is not active, the plugin can still render its own description and schema output on singular content.
-
-## Repository Structure
-
-```text
-ai-seo-autofix/
-|-- ai-seo-autofix.php
-|-- uninstall.php
-|-- assets/
-|   |-- admin.css
-|   `-- admin.js
-|-- includes/
-|   |-- class-admin-ui.php
-|   |-- class-auth.php
-|   |-- class-db.php
-|   |-- class-fix-engine.php
-|   |-- class-gsc-client.php
-|   |-- class-issue-engine.php
-|   |-- class-llm-client.php
-|   |-- class-mcp.php
-|   |-- class-plugin.php
-|   |-- class-robots-checker.php
-|   |-- class-scheduler.php
-|   |-- class-updater.php
-|   |-- class-utils.php
-|   `-- class-yoast-integration.php
-|-- languages/
-`-- templates/
-```
-
-## Current Assessment
-
-From a technical review perspective, the plugin already has a solid foundation for a premium WordPress SEO operations product:
-
-- The class layout is modular and easy to extend.
-- The issue and fix pipeline is more mature than a typical utility plugin.
-- GSC, AI, schema, and fix handling are clearly separated.
-- Rollback support and approval-aware flows reduce operational risk.
-
-Areas that deserve ongoing attention as the plugin grows:
-
-- Keep documentation aligned with the rapidly expanding issue-type matrix.
-- Continue validating which admin settings are policy-only versus actively enforced in runtime logic.
-- Add automated tests around fix application and rollback behavior to protect data-changing paths.
-
-## Author
-
-- **Author:** Mudassar Hussain
-- **Website:** https://mudassar.net/
-
+| File | Role |
+| --- | --- |
+| `ai-seo-autofix.php` | Bootstrap and version |
+| `includes/class-plugin.php` | Lifecycle |
+| `includes/class-admin-ui.php` | Admin screens, onboarding, settings |
+| `includes/class-db.php` | Tables |
+| `includes/class-auth.php` | Search Console connection |
+| `includes/class-gsc-client.php` | Search Console API |
+| `includes/class-issue-engine.php` | Detection and AI analysis |
+| `includes/class-fix-engine.php` | Apply and rollback |
+| `includes/class-llm-client.php` | OpenAI, Gemini, Claude, DeepSeek, and Grok |
+| `includes/class-mcp.php` | MCP connector |
+| `includes/class-yoast-integration.php` | Yoast output |
+| `includes/class-robots-checker.php` | robots.txt |
+| `includes/class-scheduler.php` | WP-Cron |
+| `includes/class-updater.php` | GitHub updates |
+| `uninstall.php` | Optional cleanup |

@@ -211,19 +211,40 @@ class AISEO_GitHub_Updater {
         $info->name = 'AI SEO AutoFix';
         $info->slug = $this->slug();
         $info->version = $release['version'];
-        $info->author = 'Mudassar Hussain';
+        $info->author = '<a href="https://mudassar.net/">Mudassar Hussain</a>';
         $info->homepage = 'https://github.com/mhkxx2/AISEO';
         $info->download_link = $release['zipball_url'];
         $info->requires = '6.0';
         $info->requires_php = '7.4';
         $info->tested = '6.7';
+        $asset = 'https://raw.githubusercontent.com/mhkxx2/AISEO/master/assets/';
+        $info->banners = array(
+            'low' => $asset . 'banner-772x250.png',
+            'high' => $asset . 'banner-1544x500.png'
+        );
+        $info->icons = array(
+            '1x' => $asset . 'icon-128x128.png',
+            '2x' => $asset . 'icon-256x256.png',
+            'default' => $asset . 'icon-256x256.png'
+        );
         $info->sections = array(
-            'description' => __('AI SEO AutoFix updates itself from the GitHub repository when a newer version is published.', 'ai-seo-autofix'),
+            'description' => $this->plugin_description_html(),
             'changelog' => !empty($release['body']) ? wp_kses_post(wpautop($release['body'])) : __('The latest version is on the master branch.', 'ai-seo-autofix')
         );
         $info->last_updated = !empty($release['published_at']) ? $release['published_at'] : '';
 
         return $info;
+    }
+
+    private function plugin_description_html() {
+        return '<p>AI SEO AutoFix finds Google Search Console issues on a WordPress site and applies safe fixes with a rollback. It works beside Yoast SEO.</p>'
+            . '<ul>'
+            . '<li>One-click Google Search Console connection, with properties loaded after connect.</li>'
+            . '<li>Striking-distance queries, low-CTR pages, content gaps, indexing problems, sitemaps, robots.txt, schema, and Core Web Vitals.</li>'
+            . '<li>AI providers: OpenAI, Gemini, Claude, DeepSeek, and Grok. Claude, DeepSeek, and Grok load their model list so you can choose the model.</li>'
+            . '<li>MCP connector at /wp-json/aiseo/v1/mcp for Grok, Cursor, Claude, Codex, and Antigravity. The connector can scan, generate content, apply a fix, and roll it back.</li>'
+            . '<li>Updates install from this GitHub repository.</li>'
+            . '</ul>';
     }
 
     public function fix_source_dir($source, $remote_source, $upgrader, $hook_extra = array()) {
