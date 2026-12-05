@@ -1600,6 +1600,7 @@ class AISEO_Admin_UI {
         echo '<div class="aiseo-card aiseo-form-card">';
         echo '<h2>' . esc_html__('Data & Privacy', 'ai-seo-autofix') . '</h2>';
         echo '<table class="form-table aiseo-form-table">';
+        echo '<tr><th scope="row">' . esc_html__('Plugin updates', 'ai-seo-autofix') . '</th><td>' . esc_html__('New versions install automatically from GitHub. Turn this off from Plugins, next to AI SEO AutoFix, with Disable auto-updates.', 'ai-seo-autofix') . '</td></tr>';
         echo '<tr><th scope="row">' . esc_html__('Allow External API Calls', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="allow_external_requests" value="1" ' . checked('1', $allow_external_requests, false) . '> ' . esc_html__('Enable Google Search Console, PageSpeed Insights, and OpenAI/Gemini requests', 'ai-seo-autofix') . '</label>';
         echo '<p class="description">' . esc_html__('Required to fetch GSC data, run AI analysis, and perform PSI checks.', 'ai-seo-autofix') . '</p></td></tr>';
         echo '<tr><th scope="row">' . esc_html__('Delete Data on Uninstall', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="delete_data_on_uninstall" value="1" ' . checked('1', $delete_data_on_uninstall, false) . '> ' . esc_html__('Remove plugin tables, options, and transients when uninstalling', 'ai-seo-autofix') . '</label></td></tr>';
