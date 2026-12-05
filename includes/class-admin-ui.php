@@ -1550,7 +1550,7 @@ class AISEO_Admin_UI {
             }
         }
         echo '</select>';
-        echo '<p class="description">' . esc_html__('GSC detection aur sitemap submission ke liye required.', 'ai-seo-autofix') . '</p></td></tr>';
+        echo '<p class="description">' . esc_html__('Required for Search Console detection and sitemap submission.', 'ai-seo-autofix') . '</p></td></tr>';
         echo '</table>';
 
         $state = wp_generate_password(24, false);
@@ -2975,6 +2975,29 @@ class AISEO_Admin_UI {
         return $html;
     }
 
+    private function text_is_roman_urdu($text) {
+        $text = strtolower((string) $text);
+        if ($text === '') {
+            return false;
+        }
+        return (bool) preg_match('/\b(hai|hain|karein|karo|nahi|hua|huay|hotay|hoti|zaroori|magar|lekin|lagao|rakhein|wapas|barhein|baqi|warna|pehle|taake|mila|mil gaya|ho rahi|ho raha|aa rahi|aa raha|de raha)\b/u', $text);
+    }
+
+    private function issue_recommendation_fallback($issue_type) {
+        $issue_type = strtoupper((string) $issue_type);
+        $messages = array(
+            'SITEMAP_SUBMIT_ERROR' => __('Sitemap submission failed. Check Search Console permissions and the selected property.', 'ai-seo-autofix'),
+            'ORPHAN_PAGE' => __('No internal links were detected for this page. Add internal links from relevant pages to improve crawl and rankings.', 'ai-seo-autofix'),
+            'SCHEMA_MISSING_ARTICLE' => __('Article schema is missing. Adding structured data can improve click-through rate.', 'ai-seo-autofix'),
+            'SCHEMA_MISSING_FAQ' => __('FAQ content was found. Adding FAQ schema can improve the chance of a rich result.', 'ai-seo-autofix'),
+            'SCHEMA_PRODUCT_MISSING' => __('Product schema is missing. Add Product and Offer fields for rich results.', 'ai-seo-autofix'),
+            'SCHEMA_LOCALBIZ_MISSING' => __('LocalBusiness schema is missing. Adding it improves local SEO signals.', 'ai-seo-autofix'),
+            'META_MISSING_OR_WEAK' => __('The meta title or description is weak or missing. A clearer snippet can improve click-through rate.', 'ai-seo-autofix'),
+            'MISSING_ALT_TEXT' => __('Image alt text is missing. Add accessible, descriptive alt text.', 'ai-seo-autofix')
+        );
+        return isset($messages[$issue_type]) ? $messages[$issue_type] : '';
+    }
+
     private function render_issue_badge($issue_type) {
         $issue_type = strtoupper((string) $issue_type);
         $tone = 'info';
@@ -3014,6 +3037,7 @@ class AISEO_Admin_UI {
             'GSC_DISCOVERED_NOT_INDEXED' => __('Discovered but not indexed. Ensure canonical URLs only in sitemap, add internal links, and improve content quality.', 'ai-seo-autofix'),
             'GSC_PAGE_WITH_REDIRECT' => __('URL redirects. Update internal links and sitemap to the final URL.', 'ai-seo-autofix'),
             'GSC_SERVER_ERROR' => __('Server error (5xx). Fix hosting or PHP errors.', 'ai-seo-autofix'),
+            'SITEMAP_SUBMIT_ERROR' => __('Sitemap submission failed. Check Search Console permissions and the selected property.', 'ai-seo-autofix'),
             'GSC_ALTERNATE_CANONICAL' => __('Alternate page with proper canonical. If it should be primary, set self-canonical; otherwise redirect and keep alternates out of sitemaps.', 'ai-seo-autofix'),
             'STRIKING_DISTANCE_OPTIMIZATION' => __('Query is ranking on page 2 with high impressions.', 'ai-seo-autofix'),
             'STRIKING_DISTANCE' => __('Keyword is on page 2. Strengthen on-page usage to push to page 1.', 'ai-seo-autofix'),
@@ -3070,6 +3094,18 @@ class AISEO_Admin_UI {
         }
         $summary = isset($evidence['human_explanation']) ? (string) $evidence['human_explanation'] : '';
         $analysis = isset($evidence['llm_analysis']) && is_array($evidence['llm_analysis']) ? $evidence['llm_analysis'] : null;
+        if ($this->text_is_roman_urdu($summary)) {
+            $english = '';
+            if (is_array($analysis) && !empty($analysis['explanation']['english']) && !$this->text_is_roman_urdu($analysis['explanation']['english'])) {
+                $english = (string) $analysis['explanation']['english'];
+            }
+            if ($english === '') {
+                $english = $this->issue_recommendation_fallback($issue_type);
+            }
+            if ($english !== '') {
+                $summary = $english;
+            }
+        }
 
         if (strtoupper($issue_type) === 'LINKS_NO_ANCHOR_TEXT') {
             $about = isset($evidence['about_issue']) ? (string) $evidence['about_issue'] : '';

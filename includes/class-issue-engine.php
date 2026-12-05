@@ -532,7 +532,7 @@ class AISEO_Issue_Engine {
                         'schema_type' => 'Product',
                         'schema_preview' => $product_schema,
                         'impact_score' => $impact_score,
-                        'human_explanation' => __('Product schema missing hai. Rich results ke liye Product + Offer fields add karna zaroori hai.', 'ai-seo-autofix')
+                        'human_explanation' => __('Product schema is missing. Add Product and Offer fields for rich results.', 'ai-seo-autofix')
                     ),
                     'recommended_fix_type' => 'SCHEMA_PRODUCT',
                     'status' => 'new'
@@ -578,8 +578,8 @@ class AISEO_Issue_Engine {
                     'schema_preview' => $schema,
                     'impact_score' => $impact_score,
                     'human_explanation' => $schema_type === 'FAQPage'
-                        ? __('FAQ content mila hai. FAQ schema add karne se SERP mein rich result chance barhta hai.', 'ai-seo-autofix')
-                        : __('Article schema missing hai. Structured data add karne se CTR improve ho sakti hai.', 'ai-seo-autofix')
+                        ? __('FAQ content was found. Adding FAQ schema can improve the chance of a rich result.', 'ai-seo-autofix')
+                        : __('Article schema is missing. Adding structured data can improve click-through rate.', 'ai-seo-autofix')
                 ),
                 'recommended_fix_type' => 'SCHEMA_JSONLD',
                 'status' => 'new'
@@ -627,7 +627,7 @@ class AISEO_Issue_Engine {
                             'schema_type' => 'LocalBusiness',
                             'missing_fields' => $missing_fields,
                             'impact_score' => $impact_score,
-                            'human_explanation' => __('LocalBusiness schema ke liye business settings incomplete hain. Missing fields save karein.', 'ai-seo-autofix')
+                            'human_explanation' => __('Business settings for LocalBusiness schema are incomplete. Save the missing fields.', 'ai-seo-autofix')
                         ),
                         'recommended_fix_type' => 'NO_ACTION',
                         'status' => 'new'
@@ -647,7 +647,7 @@ class AISEO_Issue_Engine {
                         'schema_type' => 'LocalBusiness',
                         'schema_preview' => $local_schema['schema'],
                         'impact_score' => $impact_score,
-                        'human_explanation' => __('LocalBusiness schema missing hai. Is se local SEO signals improve hotay hain.', 'ai-seo-autofix')
+                        'human_explanation' => __('LocalBusiness schema is missing. Adding it improves local SEO signals.', 'ai-seo-autofix')
                     ),
                     'recommended_fix_type' => 'SCHEMA_LOCALBIZ',
                     'status' => 'new'
@@ -724,7 +724,7 @@ class AISEO_Issue_Engine {
                     'suggested_title' => $suggested_title,
                     'suggested_description' => $suggested_desc,
                     'impact_score' => $impact_score,
-                    'human_explanation' => __('Meta title/description weak ya missing hai. Behtar snippet se CTR improve hoti hai.', 'ai-seo-autofix')
+                    'human_explanation' => __('The meta title or description is weak or missing. A clearer snippet can improve click-through rate.', 'ai-seo-autofix')
                 ),
                 'recommended_fix_type' => 'META_TAG_UPDATE',
                 'status' => 'new'
@@ -1646,7 +1646,7 @@ class AISEO_Issue_Engine {
                     'inbound_links' => 0,
                     'link_suggestions' => $suggestions,
                     'impact_score' => $impact_score,
-                    'human_explanation' => __('Is page ke internal links detect nahi huay. Internal linking se crawl aur ranking dono improve hotay hain.', 'ai-seo-autofix')
+                    'human_explanation' => __('No internal links were detected for this page. Add internal links from relevant pages to improve crawl and rankings.', 'ai-seo-autofix')
                 ),
                 'recommended_fix_type' => 'NO_ACTION',
                 'status' => 'new'
@@ -1797,11 +1797,11 @@ class AISEO_Issue_Engine {
                         'lcp_ms' => $lcp_ms,
                         'cls' => $cls,
                         'impact_score' => $impact_score,
-                        'human_explanation' => __('LCP slow hai. Hero image, render-blocking CSS/JS, aur server TTFB optimize karein.', 'ai-seo-autofix'),
+                        'human_explanation' => __('LCP is slow. Optimize the hero image, render-blocking CSS and JavaScript, and server response time.', 'ai-seo-autofix'),
                         'suggested_fixes' => array(
-                            __('Hero image ko compress/WebP mein convert karein', 'ai-seo-autofix'),
-                            __('Critical CSS inline karein, baqi defer karein', 'ai-seo-autofix'),
-                            __('Third-party scripts ko delay karein', 'ai-seo-autofix')
+                            __('Compress the hero image and convert it to WebP.', 'ai-seo-autofix'),
+                            __('Inline critical CSS and defer the rest.', 'ai-seo-autofix'),
+                            __('Delay third-party scripts.', 'ai-seo-autofix')
                         )
                     ),
                     'recommended_fix_type' => 'NO_ACTION',
@@ -1827,11 +1827,11 @@ class AISEO_Issue_Engine {
                         'lcp_ms' => $lcp_ms,
                         'cls' => $cls,
                         'impact_score' => $impact_score,
-                        'human_explanation' => __('CLS high hai. Layout shift rokne ke liye media dimensions aur stable containers use karein.', 'ai-seo-autofix'),
+                        'human_explanation' => __('CLS is high. Set media dimensions and use stable containers to prevent layout shift.', 'ai-seo-autofix'),
                         'suggested_fixes' => array(
-                            __('Images aur iframes ke width/height attributes set karein', 'ai-seo-autofix'),
-                            __('Ads/embeds ke liye reserved space rakhein', 'ai-seo-autofix'),
-                            __('Above-the-fold dynamic inserts avoid karein', 'ai-seo-autofix')
+                            __('Set width and height attributes on images and iframes.', 'ai-seo-autofix'),
+                            __('Reserve space for ads and embeds.', 'ai-seo-autofix'),
+                            __('Avoid dynamic inserts above the fold.', 'ai-seo-autofix')
                         )
                     ),
                     'recommended_fix_type' => 'NO_ACTION',
@@ -1875,7 +1875,7 @@ class AISEO_Issue_Engine {
                     'property' => $property,
                     'error' => $error_text !== '' ? $error_text : __('Unknown error', 'ai-seo-autofix'),
                     'impact_score' => 75,
-                    'human_explanation' => __('Sitemap submit fail hua. GSC permissions/property mapping verify karein.', 'ai-seo-autofix')
+                    'human_explanation' => __('Sitemap submission failed. Check Search Console permissions and the selected property.', 'ai-seo-autofix')
                 ),
                 'recommended_fix_type' => 'NO_ACTION',
                 'status' => 'new'
@@ -1914,7 +1914,7 @@ class AISEO_Issue_Engine {
             $result['recommended']['action']['notes_for_fix_engine'] = __('Feed URLs are low-value for indexing. Consider noindexing feeds or redirecting feeds to the parent URL.', 'ai-seo-autofix');
             $result['confidence'] = 0.82;
             $result['explanation'] = array(
-                'roman_urdu' => __('Feed URLs low-value hoti hain. In par noindex ya parent page par redirect behtar hai.', 'ai-seo-autofix'),
+                'roman_urdu' => __('Feed URLs are low-value for indexing. Noindex feeds or redirect to the parent page.', 'ai-seo-autofix'),
                 'english' => __('Feed URLs are low-value for indexing. Noindex feeds or redirect to the parent page.', 'ai-seo-autofix')
             );
             $result['feed_fix_snippet'] = $this->get_feed_block_snippet();
@@ -1942,7 +1942,7 @@ class AISEO_Issue_Engine {
                 $result['recommended']['action']['notes_for_fix_engine'] = __('Page is noindex but appears in Crawled - not indexed. Switch to index.', 'ai-seo-autofix');
                 $result['confidence'] = 0.85;
                 $result['explanation'] = array(
-                    'roman_urdu' => __('Page par noindex laga hua hai magar intent index hai. Isay index kar dein.', 'ai-seo-autofix'),
+                    'roman_urdu' => __('The page is noindexed but should be indexable. Switch to index.', 'ai-seo-autofix'),
                     'english' => __('The page is noindexed but should be indexable. Switch to index.', 'ai-seo-autofix')
                 );
                 $result['rollback'] = sprintf(__('Restore previous robots meta for %s.', 'ai-seo-autofix'), $url);
@@ -1963,7 +1963,7 @@ class AISEO_Issue_Engine {
                 $result['recommended']['action']['notes_for_fix_engine'] = sprintf(__('Canonical currently points to %s. Set a self-referencing canonical if this is the preferred URL.', 'ai-seo-autofix'), $canonical);
                 $result['confidence'] = 0.80;
                 $result['explanation'] = array(
-                    'roman_urdu' => __('Canonical mismatch detect hua hai. Agar ye preferred URL hai to self-canonical lagao.', 'ai-seo-autofix'),
+                    'roman_urdu' => __('A canonical mismatch was detected. If this URL is preferred, set a self-canonical.', 'ai-seo-autofix'),
                     'english' => __('A canonical mismatch was detected. If this URL is preferred, set a self-canonical.', 'ai-seo-autofix')
                 );
                 $result['checks'] = array(
@@ -1997,7 +1997,7 @@ class AISEO_Issue_Engine {
                 : __('Strengthen internal links and content quality before revalidation.', 'ai-seo-autofix');
             $result['confidence'] = 0.62;
             $result['explanation'] = array(
-                'roman_urdu' => __('Page crawl ho raha hai magar index nahi. Internal links, content depth, aur canonical signals ko strong karein.', 'ai-seo-autofix'),
+                'roman_urdu' => __('The page is crawled but not indexed. Strengthen internal links, content depth, and canonical signals.', 'ai-seo-autofix'),
                 'english' => __('The page is crawled but not indexed. Strengthen internal links, content depth, and canonical signals.', 'ai-seo-autofix')
             );
             $result['checks'] = array(
@@ -2023,7 +2023,7 @@ class AISEO_Issue_Engine {
                 $result['recommended']['action']['notes_for_fix_engine'] = __('Redirect mismatch detected. Force preferred protocol/host/trailing slash via site_url/home_url or server rules.', 'ai-seo-autofix');
                 $result['confidence'] = 0.70;
                 $result['explanation'] = array(
-                    'roman_urdu' => __('Redirect mismatch mil raha hai. Protocol/WWW ya trailing slash ko consistent karein.', 'ai-seo-autofix'),
+                    'roman_urdu' => __('A redirect mismatch was detected. Make protocol, host, and trailing slash consistent.', 'ai-seo-autofix'),
                     'english' => __('A redirect mismatch was detected. Make protocol/host/trailing slash consistent.', 'ai-seo-autofix')
                 );
                 $result['redirect_mismatch'] = $mismatch;
@@ -2063,7 +2063,7 @@ class AISEO_Issue_Engine {
                 : __('Strengthen internal links, freshness, and uniqueness before requesting indexing.', 'ai-seo-autofix');
             $result['confidence'] = 0.60;
             $result['explanation'] = array(
-                'roman_urdu' => __('Google ne URL discover kiya hai lekin abhi crawl/index nahi kiya. Internal links aur content quality improve karein.', 'ai-seo-autofix'),
+                'roman_urdu' => __('Google discovered the URL but has not indexed it yet. Improve internal links and content quality.', 'ai-seo-autofix'),
                 'english' => __('Google discovered the URL but has not indexed it yet. Improve internal links and content quality.', 'ai-seo-autofix')
             );
             $result['checks'] = array(
@@ -2102,7 +2102,7 @@ class AISEO_Issue_Engine {
             }
             $result['confidence'] = $redirect_target !== '' ? 0.72 : 0.55;
             $result['explanation'] = array(
-                'roman_urdu' => __('URL redirect ho rahi hai. Internal links aur sitemap ko final URL par update karein.', 'ai-seo-autofix'),
+                'roman_urdu' => __('The URL redirects. Update internal links and the sitemap to the final URL.', 'ai-seo-autofix'),
                 'english' => __('The URL redirects. Update internal links and the sitemap to the final URL.', 'ai-seo-autofix')
             );
             $result['checks'] = array(
@@ -2122,7 +2122,7 @@ class AISEO_Issue_Engine {
             $result['recommended']['action']['notes_for_fix_engine'] = __('Add meaningful content or redirect to a relevant page if the URL should not exist.', 'ai-seo-autofix');
             $result['confidence'] = 0.62;
             $result['explanation'] = array(
-                'roman_urdu' => __('Soft 404 ka matlab content ya intent weak hai. Content add karein ya relevant page par redirect karein.', 'ai-seo-autofix'),
+                'roman_urdu' => __('Soft 404 means the content or intent looks weak. Add meaningful content or redirect to a relevant page.', 'ai-seo-autofix'),
                 'english' => __('Soft 404 means the content or intent looks weak. Add meaningful content or redirect to a relevant page.', 'ai-seo-autofix')
             );
             $result['checks'] = array(
@@ -2145,7 +2145,7 @@ class AISEO_Issue_Engine {
             $result['recommended']['action']['notes_for_fix_engine'] = __('Investigate server logs, caching, and PHP errors. Fix the 5xx before revalidating.', 'ai-seo-autofix');
             $result['confidence'] = 0.70;
             $result['explanation'] = array(
-                'roman_urdu' => __('Server error (5xx) aa raha hai. Hosting/logs check karein, phir revalidate karein.', 'ai-seo-autofix'),
+                'roman_urdu' => __('A server error (5xx) was reported. Check hosting and logs, then revalidate.', 'ai-seo-autofix'),
                 'english' => __('A server error (5xx) was reported. Check hosting/logs and fix before revalidating.', 'ai-seo-autofix')
             );
             $result['checks'] = array(
@@ -2188,7 +2188,7 @@ class AISEO_Issue_Engine {
                 : __('Strengthen canonical signals by aligning internal links and sitemap.', 'ai-seo-autofix');
             $result['confidence'] = 0.72;
             $result['explanation'] = array(
-                'roman_urdu' => __('Google ne canonical different choose kiya hai. Canonical signals ko strong karein.', 'ai-seo-autofix'),
+                'roman_urdu' => __('Google chose a different canonical. Strengthen canonical signals.', 'ai-seo-autofix'),
                 'english' => __('Google chose a different canonical. Strengthen canonical signals.', 'ai-seo-autofix')
             );
             $result['checks'] = array(
@@ -2238,7 +2238,7 @@ class AISEO_Issue_Engine {
                 : __('Ensure the canonical points to the preferred URL and internal links use the canonical version.', 'ai-seo-autofix');
             $result['confidence'] = !empty($variant['is_variant']) ? 0.78 : 0.70;
             $result['explanation'] = array(
-                'roman_urdu' => __('Alternate page proper canonical ke saath hai. Agar ye primary page nahi hai to redirect karein, warna self-canonical set karein.', 'ai-seo-autofix'),
+                'roman_urdu' => __('This is an alternate page with a proper canonical. Redirect it if it should not be primary; otherwise set a self-canonical.', 'ai-seo-autofix'),
                 'english' => __('Alternate page with proper canonical. If this should be primary, set self-canonical; otherwise redirect to the preferred canonical.', 'ai-seo-autofix')
             );
             $result['checks'] = array(
@@ -2267,7 +2267,7 @@ class AISEO_Issue_Engine {
                 $result['recommended']['action']['notes_for_fix_engine'] = __('No high-confidence replacement found. Recommend manual mapping.', 'ai-seo-autofix');
                 $result['confidence'] = 0.60;
                 $result['explanation'] = array(
-                    'roman_urdu' => __('Old URL 404 hai magar strong replacement nahi mila.', 'ai-seo-autofix'),
+                    'roman_urdu' => __('The URL is 404 and no strong replacement was found.', 'ai-seo-autofix'),
                     'english' => __('The URL is 404 and no strong replacement was found.', 'ai-seo-autofix')
                 );
                 $result['checks'] = array(
@@ -2287,7 +2287,7 @@ class AISEO_Issue_Engine {
             $result['recommended']['apply_mode'] = $auto_ok ? 'AUTO_APPLY_SAFE' : 'REQUIRES_APPROVAL';
             $result['confidence'] = $similarity >= 0.92 ? 0.88 : 0.70;
             $result['explanation'] = array(
-                'roman_urdu' => __('Old URL 404 hai aur strong match naya page mil gaya. 301 redirect safe recovery hai.', 'ai-seo-autofix'),
+                'roman_urdu' => __('The old URL is 404 and a strong replacement exists. A 301 redirect is a safe recovery.', 'ai-seo-autofix'),
                 'english' => __('The old URL is 404 and a strong match replacement exists. A 301 redirect is a safe recovery path.', 'ai-seo-autofix')
             );
             $result['rollback'] = sprintf(__('Remove the single 301 redirect rule for %s.', 'ai-seo-autofix'), $url);
@@ -2310,7 +2310,7 @@ class AISEO_Issue_Engine {
             $result['recommended']['action']['notes_for_fix_engine'] = __('Run live check with Googlebot UA. If 401/403 persists, show WAF/auth allowlist steps or hosting rules fix. After access is fixed, resubmit or ping sitemap.', 'ai-seo-autofix');
             $result['confidence'] = 0.87;
             $result['explanation'] = array(
-                'roman_urdu' => __('Sitemap 401/403 de raha hai, GSC read nahi kar sakta. Pehle access allow karo phir resubmit karo.', 'ai-seo-autofix'),
+                'roman_urdu' => __('The sitemap returns 401 or 403, so Search Console cannot read it. Allow access, then resubmit.', 'ai-seo-autofix'),
                 'english' => __('The sitemap returns 401/403, so GSC cannot read it. Fix access first, then resubmit.', 'ai-seo-autofix')
             );
             $result['checks'] = array(
@@ -2333,7 +2333,7 @@ class AISEO_Issue_Engine {
             $result['recommended']['action']['notes_for_fix_engine'] = __('Verify sitemap is accessible and valid, then resubmit or ping in GSC.', 'ai-seo-autofix');
             $result['confidence'] = 0.85;
             $result['explanation'] = array(
-                'roman_urdu' => __('Sitemap error report hua hai. Access aur validity check kar ke resubmit karo.', 'ai-seo-autofix'),
+                'roman_urdu' => __('A sitemap error was reported. Check access and validity, then resubmit.', 'ai-seo-autofix'),
                 'english' => __('A sitemap error was reported. Check access and validity, then resubmit.', 'ai-seo-autofix')
             );
             $result['checks'] = array(
@@ -2358,7 +2358,7 @@ class AISEO_Issue_Engine {
             $result['recommended']['action']['notes_for_fix_engine'] = __('Apply URL-level canonical override only after confirming preferred URL.', 'ai-seo-autofix');
             $result['confidence'] = 0.78;
             $result['explanation'] = array(
-                'roman_urdu' => __('Canonical mismatch detect hua hai. Override sirf confirm karne ke baad lagao.', 'ai-seo-autofix'),
+                'roman_urdu' => __('A canonical mismatch was detected. Override only after confirming the preferred URL.', 'ai-seo-autofix'),
                 'english' => __('A canonical mismatch was detected. Override only after confirming the preferred URL.', 'ai-seo-autofix')
             );
             $result['rollback'] = sprintf(__('Remove the canonical override for %s.', 'ai-seo-autofix'), $url);
@@ -2383,7 +2383,7 @@ class AISEO_Issue_Engine {
             $result['recommended']['action']['notes_for_fix_engine'] = __('Switch robots to index for this URL. Use Yoast meta if active.', 'ai-seo-autofix');
             $result['confidence'] = 0.85;
             $result['explanation'] = array(
-                'roman_urdu' => __('Page par noindex laga hua hai magar intent index hai. Index wapas karein.', 'ai-seo-autofix'),
+                'roman_urdu' => __('The page is noindexed but should be indexed. Switch it back to index.', 'ai-seo-autofix'),
                 'english' => __('The page is noindexed but intent is to index. Switch to index.', 'ai-seo-autofix')
             );
             $result['rollback'] = sprintf(__('Restore previous robots meta for %s.', 'ai-seo-autofix'), $url);
@@ -2405,7 +2405,7 @@ class AISEO_Issue_Engine {
             $result['recommended']['action']['notes_for_fix_engine'] = __('Apply noindex to align with intent.', 'ai-seo-autofix');
             $result['confidence'] = 0.75;
             $result['explanation'] = array(
-                'roman_urdu' => __('Intent noindex hai lekin robots mein noindex nahi hai.', 'ai-seo-autofix'),
+                'roman_urdu' => __('The intent is noindex, but the robots directive does not include noindex.', 'ai-seo-autofix'),
                 'english' => __('Intent is noindex but robots do not include noindex.', 'ai-seo-autofix')
             );
             $result['rollback'] = sprintf(__('Restore previous robots meta for %s.', 'ai-seo-autofix'), $url);
@@ -2593,7 +2593,7 @@ class AISEO_Issue_Engine {
             ),
             'confidence' => 0.50,
             'explanation' => array(
-                'roman_urdu' => __('Signal ambiguous hai.', 'ai-seo-autofix'),
+                'roman_urdu' => __('The signal is ambiguous.', 'ai-seo-autofix'),
                 'english' => __('Signal is ambiguous.', 'ai-seo-autofix')
             ),
             'rollback' => __('No changes applied; nothing to rollback.', 'ai-seo-autofix'),
@@ -3204,8 +3204,8 @@ class AISEO_Issue_Engine {
             $analysis['recommended']['primary_fix_type'] = 'NO_ACTION';
             $analysis['recommended']['apply_mode'] = 'REQUIRES_APPROVAL';
             $analysis['explanation'] = array(
-                'english' => __('Google ne page crawl kiya, lekin index nahi kiya. Content uniqueness aur internal links improve karna zaroori hai.', 'ai-seo-autofix'),
-                'roman_urdu' => __('Google ne page crawl kiya hai lekin index nahi kiya. Content quality aur internal links better karein.', 'ai-seo-autofix')
+                'english' => __('Google crawled the page but did not index it. Improve content uniqueness and internal links.', 'ai-seo-autofix'),
+                'roman_urdu' => __('Google crawled the page but did not index it. Improve content quality and internal links.', 'ai-seo-autofix')
             );
             return $analysis;
         }
@@ -3217,7 +3217,7 @@ class AISEO_Issue_Engine {
             $analysis['recommended']['apply_mode'] = 'REQUIRES_APPROVAL';
             $analysis['explanation'] = array(
                 'english' => __('Redirect error detected. Normalize protocol/host/trailing slash.', 'ai-seo-autofix'),
-                'roman_urdu' => __('Redirect error detect hua. Protocol/host/trailing slash normalize karein.', 'ai-seo-autofix')
+                'roman_urdu' => __('A redirect error was detected. Make protocol, host, and trailing slash consistent.', 'ai-seo-autofix')
             );
             return $analysis;
         }
@@ -3229,7 +3229,7 @@ class AISEO_Issue_Engine {
             $analysis['recommended']['apply_mode'] = 'REQUIRES_APPROVAL';
             $analysis['explanation'] = array(
                 'english' => __('Google discovered the URL but has not indexed it yet. Improve internal links and content quality.', 'ai-seo-autofix'),
-                'roman_urdu' => __('Google ne URL discover kiya hai lekin index nahi kiya. Internal links aur content quality improve karein.', 'ai-seo-autofix')
+                'roman_urdu' => __('Google discovered the URL but has not indexed it. Improve internal links and content quality.', 'ai-seo-autofix')
             );
             return $analysis;
         }
@@ -3241,7 +3241,7 @@ class AISEO_Issue_Engine {
             $analysis['recommended']['apply_mode'] = 'REQUIRES_APPROVAL';
             $analysis['explanation'] = array(
                 'english' => __('The URL redirects. Update internal links and sitemap to the final URL.', 'ai-seo-autofix'),
-                'roman_urdu' => __('URL redirect ho rahi hai. Internal links aur sitemap ko final URL par update karein.', 'ai-seo-autofix')
+                'roman_urdu' => __('The URL redirects. Update internal links and the sitemap to the final URL.', 'ai-seo-autofix')
             );
             return $analysis;
         }
@@ -3253,7 +3253,7 @@ class AISEO_Issue_Engine {
             $analysis['recommended']['apply_mode'] = 'REQUIRES_APPROVAL';
             $analysis['explanation'] = array(
                 'english' => __('Soft 404 indicates thin content or a missing page. Add content or redirect to a relevant page.', 'ai-seo-autofix'),
-                'roman_urdu' => __('Soft 404 ka matlab content weak ya missing hai. Content add karein ya relevant page par redirect karein.', 'ai-seo-autofix')
+                'roman_urdu' => __('A soft 404 means the content is thin or missing. Add content or redirect to a relevant page.', 'ai-seo-autofix')
             );
             return $analysis;
         }
@@ -3265,7 +3265,7 @@ class AISEO_Issue_Engine {
             $analysis['recommended']['apply_mode'] = 'REQUIRES_APPROVAL';
             $analysis['explanation'] = array(
                 'english' => __('Server error (5xx) reported. Fix server or PHP errors first.', 'ai-seo-autofix'),
-                'roman_urdu' => __('Server error (5xx) report hua hai. Pehle server/PHP errors fix karein.', 'ai-seo-autofix')
+                'roman_urdu' => __('A server error (5xx) was reported. Fix server or PHP errors first.', 'ai-seo-autofix')
             );
             return $analysis;
         }
@@ -3277,7 +3277,7 @@ class AISEO_Issue_Engine {
             $analysis['recommended']['apply_mode'] = 'NO_ACTION';
             $analysis['explanation'] = array(
                 'english' => __('Alternate page with proper canonical is expected. Keep internal links on the canonical URL.', 'ai-seo-autofix'),
-                'roman_urdu' => __('Alternate page proper canonical ke saath hai. Internal links canonical URL par rakhein.', 'ai-seo-autofix')
+                'roman_urdu' => __('This is an alternate page with a proper canonical. Keep internal links on the canonical URL.', 'ai-seo-autofix')
             );
             return $analysis;
         }
@@ -3288,8 +3288,8 @@ class AISEO_Issue_Engine {
             $analysis['recommended']['primary_fix_type'] = 'NO_ACTION';
             $analysis['recommended']['apply_mode'] = 'REQUIRES_APPROVAL';
             $analysis['explanation'] = array(
-                'english' => __('Page robots policy ki wajah se block ho rahi hai.', 'ai-seo-autofix'),
-                'roman_urdu' => __('Page robots policy ki wajah se block hai.', 'ai-seo-autofix')
+                'english' => __('The page is blocked by the robots policy.', 'ai-seo-autofix'),
+                'roman_urdu' => __('The page is blocked by the robots policy.', 'ai-seo-autofix')
             );
             return $analysis;
         }
@@ -3324,8 +3324,8 @@ class AISEO_Issue_Engine {
             $analysis['recommended']['primary_fix_type'] = 'NO_ACTION';
             $analysis['recommended']['apply_mode'] = 'REQUIRES_APPROVAL';
             $analysis['explanation'] = array(
-                'english' => __('Page Google index mein nahi aa rahi. Technical signals aur content quality review karein.', 'ai-seo-autofix'),
-                'roman_urdu' => __('Page index nahi ho rahi. Technical checks aur content quality improve karein.', 'ai-seo-autofix')
+                'english' => __('The page is not in the Google index. Review technical signals and content quality.', 'ai-seo-autofix'),
+                'roman_urdu' => __('The page is not being indexed. Improve technical checks and content quality.', 'ai-seo-autofix')
             );
             return $analysis;
         }
@@ -3812,7 +3812,7 @@ class AISEO_Issue_Engine {
                         'attachment_id' => $attachment_id,
                         'suggested_alt' => $suggested_alt,
                         'impact_score' => $impact_score,
-                        'human_explanation' => __('Image ALT missing hai. Accessible aur SEO-friendly alt text add karein.', 'ai-seo-autofix')
+                        'human_explanation' => __('Image alt text is missing. Add accessible, descriptive alt text.', 'ai-seo-autofix')
                     ),
                     'recommended_fix_type' => 'IMAGE_ALT_UPDATE',
                     'status' => 'new'
@@ -4161,7 +4161,7 @@ class AISEO_Issue_Engine {
             $parts[] = sprintf(__('Fetch: %s', 'ai-seo-autofix'), $page_fetch_state);
         }
         if (empty($parts)) {
-            return __('Google indexing signal mila hai. Details verify karke fix apply karein.', 'ai-seo-autofix');
+            return __('A Google indexing signal was found. Review the details, then apply the fix.', 'ai-seo-autofix');
         }
         return implode(' | ', $parts);
     }
@@ -4814,7 +4814,7 @@ class AISEO_Issue_Engine {
         }
 
         $explanation_en = __('No internal links were detected for this page. Add internal links from relevant pages to improve crawl and rankings.', 'ai-seo-autofix');
-        $explanation_ur = __('Is page ke internal links detect nahi huay. Internal linking se crawl aur ranking dono improve hotay hain.', 'ai-seo-autofix');
+        $explanation_ur = __('No internal links were detected for this page. Add internal links from relevant pages to improve crawl and rankings.', 'ai-seo-autofix');
 
         if (is_array($evidence) && !empty($evidence['link_suggestions']) && is_array($evidence['link_suggestions'])) {
             $sources = array();
@@ -4915,7 +4915,7 @@ class AISEO_Issue_Engine {
                 );
                 if ($explanation['english'] === '') {
                     $explanation['english'] = __('Schema suggestion generated from detected content.', 'ai-seo-autofix');
-                    $explanation['roman_urdu'] = __('Schema suggestion detected content se generate hua hai.', 'ai-seo-autofix');
+                    $explanation['roman_urdu'] = __('Schema suggestion generated from detected content.', 'ai-seo-autofix');
                 }
             }
         } elseif ($issue_type === 'SCHEMA_PRODUCT_MISSING') {
@@ -4946,7 +4946,7 @@ class AISEO_Issue_Engine {
                 );
                 if ($explanation['english'] === '') {
                     $explanation['english'] = __('Product schema suggestion generated from product data.', 'ai-seo-autofix');
-                    $explanation['roman_urdu'] = __('Product schema suggestion product data se generate hua hai.', 'ai-seo-autofix');
+                    $explanation['roman_urdu'] = __('Product schema suggestion generated from product data.', 'ai-seo-autofix');
                 }
             }
         } elseif ($issue_type === 'SCHEMA_LOCALBIZ_MISSING') {
@@ -4977,7 +4977,7 @@ class AISEO_Issue_Engine {
                 );
                 if ($explanation['english'] === '') {
                     $explanation['english'] = __('LocalBusiness schema suggestion generated from settings.', 'ai-seo-autofix');
-                    $explanation['roman_urdu'] = __('LocalBusiness schema suggestion settings se generate hua hai.', 'ai-seo-autofix');
+                    $explanation['roman_urdu'] = __('LocalBusiness schema suggestion generated from settings.', 'ai-seo-autofix');
                 }
             }
         } elseif ($issue_type === 'META_MISSING_OR_WEAK') {
@@ -5023,7 +5023,7 @@ class AISEO_Issue_Engine {
                 }
                 if ($explanation['english'] === '') {
                     $explanation['english'] = __('Meta title/description suggestion generated from content.', 'ai-seo-autofix');
-                    $explanation['roman_urdu'] = __('Meta title/description suggestion content se generate hua hai.', 'ai-seo-autofix');
+                    $explanation['roman_urdu'] = __('Meta title and description suggestion generated from the content.', 'ai-seo-autofix');
                 }
             }
         }
@@ -5468,7 +5468,7 @@ class AISEO_Issue_Engine {
             $action = array();
             if ($explanation['english'] === '' && $explanation['roman_urdu'] === '') {
                 $explanation['english'] = __('No internal links were detected for this page. Add internal links from relevant pages to improve crawl and rankings.', 'ai-seo-autofix');
-                $explanation['roman_urdu'] = __('Is page ke internal links detect nahi huay. Internal linking se crawl aur ranking dono improve hotay hain.', 'ai-seo-autofix');
+                $explanation['roman_urdu'] = __('No internal links were detected for this page. Add internal links from relevant pages to improve crawl and rankings.', 'ai-seo-autofix');
             }
         } else {
             $action = $this->sanitize_fix_action($fix_type, $action, $issue_url);
@@ -5632,7 +5632,7 @@ class AISEO_Issue_Engine {
             'confidence' => $confidence,
             'explanation' => array(
                 'english' => __('Low CTR detected. Optimize title and meta description to improve clicks.', 'ai-seo-autofix'),
-                'roman_urdu' => __('Low CTR hai. Title aur meta description ko optimize karein taake clicks barhein.', 'ai-seo-autofix')
+                'roman_urdu' => __('Low CTR detected. Optimize the title and meta description to improve clicks.', 'ai-seo-autofix')
             ),
             'recommended' => array(
                 'primary_fix_type' => $fix_type,
@@ -5752,7 +5752,7 @@ class AISEO_Issue_Engine {
             'confidence' => $confidence,
             'explanation' => array(
                 'english' => __('On-page tweak suggestion generated for striking distance keyword.', 'ai-seo-autofix'),
-                'roman_urdu' => __('Striking distance keyword ke liye on-page tweak suggest hua hai.', 'ai-seo-autofix')
+                'roman_urdu' => __('On-page tweak suggestion generated for a striking-distance keyword.', 'ai-seo-autofix')
             ),
             'recommended' => array(
                 'primary_fix_type' => $fix_type,
@@ -5868,7 +5868,7 @@ class AISEO_Issue_Engine {
             $action = array();
             if ($explanation['english'] === '' && $explanation['roman_urdu'] === '') {
                 $explanation['english'] = __('No internal links were detected for this page. Add internal links from relevant pages to improve crawl and rankings.', 'ai-seo-autofix');
-                $explanation['roman_urdu'] = __('Is page ke internal links detect nahi huay. Internal linking se crawl aur ranking dono improve hotay hain.', 'ai-seo-autofix');
+                $explanation['roman_urdu'] = __('No internal links were detected for this page. Add internal links from relevant pages to improve crawl and rankings.', 'ai-seo-autofix');
             }
         } elseif ($action_type === 'REDIRECT') {
             $fix_type = 'REDIRECT_301';
