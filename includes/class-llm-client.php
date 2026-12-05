@@ -33,7 +33,7 @@ class AISEO_LLM_Client {
         if ($provider === '') {
             return array(
                 'ok' => false,
-                'error' => __('Missing AI API key. Add an OpenAI, Gemini, OpenCode, or Grok API key in AI SEO AutoFix settings.', 'ai-seo-autofix'),
+                'error' => __('Missing AI API key. Add an OpenAI, Gemini, Claude, DeepSeek, or Grok API key in AI SEO AutoFix settings.', 'ai-seo-autofix'),
                 'provider' => $preferred_provider
             );
         }
@@ -46,8 +46,11 @@ class AISEO_LLM_Client {
         if ($provider === 'gemini') {
             return $this->call_gemini($prompt, $call_options);
         }
-        if ($provider === 'opencode') {
-            return $this->call_opencode($prompt, $call_options);
+        if ($provider === 'claude') {
+            return $this->call_claude($prompt, $call_options);
+        }
+        if ($provider === 'deepseek') {
+            return $this->call_deepseek($prompt, $call_options);
         }
         if ($provider === 'grok') {
             return $this->call_grok($prompt, $call_options);
@@ -328,29 +331,144 @@ class AISEO_LLM_Client {
         return array('ok' => true, 'provider' => 'openai', 'model' => $model, 'text' => $text, 'raw' => $result['data']);
     }
 
-    private function call_opencode($prompt, $options) {
-        $api_key = trim((string) $this->get_setting('opencode_api_key', ''));
+    public function list_claude_models($api_key) {
+        $api_key = trim((string) $api_key);
         if ($api_key === '') {
-            return array('ok' => false, 'error' => __('Missing OpenCode API key', 'ai-seo-autofix'), 'provider' => 'opencode');
+            return array('ok' => false, 'error' => __('Missing Claude API key', 'ai-seo-autofix'), 'models' => array());
         }
 
-        $model = trim((string) $this->get_setting('opencode_model', ''));
-        if (isset($options['model']) && trim((string) $options['model']) !== '') {
-            $model = trim((string) $options['model']);
+        $models = array();
+        $after_id = '';
+        for ($page = 0; $page < 5; $page++) {
+            $url = 'https://api.anthropic.com/v1/models?limit=100';
+            if ($after_id !== '') {
+                $url .= '&after_id=' . rawurlencode($after_id);
+            }
+            $fetched = $this->fetch_model_rows($url, array(
+                'x-api-key' => $api_key,
+                'anthropic-version' => '2023-06-01'
+            ), 'Claude');
+            if (empty($fetched['ok'])) {
+                return $fetched;
+            }
+            foreach ($fetched['rows'] as $row) {
+                $id = $this->model_row_id($row);
+                if ($id === '' || preg_match('/embed/i', $id)) {
+                    continue;
+                }
+                $models[$id] = $id;
+            }
+            $after_id = isset($fetched['data']['last_id']) ? trim((string) $fetched['data']['last_id']) : '';
+            $has_more = !empty($fetched['data']['has_more']);
+            if (!$has_more || $after_id === '') {
+                break;
+            }
         }
-        $model = trim(preg_replace('#^opencode-go/#i', '', $model));
+
+        $models = array_values($models);
+        usort($models, array($this, 'compare_claude_models'));
+        if (empty($models)) {
+            $models[] = 'claude-sonnet-4-5';
+        }
+        return array('ok' => true, 'models' => $models);
+    }
+
+    public function preferred_claude_model($models) {
+        $models = is_array($models) ? $models : array();
+        foreach ($models as $id) {
+            if (strpos((string) $id, 'sonnet') !== false) {
+                return (string) $id;
+            }
+        }
+        return !empty($models[0]) ? (string) $models[0] : 'claude-sonnet-4-5';
+    }
+
+    public function list_deepseek_models($api_key) {
+        $api_key = trim((string) $api_key);
+        if ($api_key === '') {
+            return array('ok' => false, 'error' => __('Missing DeepSeek API key', 'ai-seo-autofix'), 'models' => array());
+        }
+        $fetched = $this->fetch_model_rows('https://api.deepseek.com/models', array(
+            'Authorization' => 'Bearer ' . $api_key
+        ), 'DeepSeek');
+        if (empty($fetched['ok'])) {
+            return array('ok' => false, 'error' => $fetched['error'], 'models' => array());
+        }
+        $models = array();
+        foreach ($fetched['rows'] as $row) {
+            $id = $this->model_row_id($row);
+            if ($id === '' || preg_match('/embed/i', $id)) {
+                continue;
+            }
+            $models[$id] = $id;
+        }
+        $models = array_values($models);
+        usort($models, array($this, 'compare_deepseek_models'));
+        if (empty($models)) {
+            $models[] = 'deepseek-chat';
+        }
+        return array('ok' => true, 'models' => $models);
+    }
+
+    public function preferred_deepseek_model($models) {
+        $models = is_array($models) ? $models : array();
+        foreach (array('deepseek-chat', 'deepseek-reasoner') as $preferred) {
+            if (in_array($preferred, $models, true)) {
+                return $preferred;
+            }
+        }
+        return !empty($models[0]) ? (string) $models[0] : 'deepseek-chat';
+    }
+
+    private function call_claude($prompt, $options) {
+        $api_key = trim((string) $this->get_setting('claude_api_key', ''));
+        if ($api_key === '') {
+            return array('ok' => false, 'error' => __('Missing Claude API key', 'ai-seo-autofix'), 'provider' => 'claude');
+        }
+        $model = $this->selected_model('claude_model', $options);
         if ($model === '') {
-            return array('ok' => false, 'error' => __('Missing OpenCode model ID. Copy it from the OpenCode Console model list and paste it in AI Settings.', 'ai-seo-autofix'), 'provider' => 'opencode');
+            $listed = $this->list_claude_models($api_key);
+            $model = $this->preferred_claude_model(isset($listed['models']) ? $listed['models'] : array());
         }
-
-        $plan = strtolower(trim((string) $this->get_setting('opencode_plan', 'go')));
-        $base = $plan === 'payg' ? 'https://opencode.ai/inference' : 'https://opencode.ai/inference/go';
-        $endpoint = $base . '/openai/v1/chat/completions';
-        $temperature = $this->get_numeric_option($options, 'temperature', 0.2, 0, 2, 0.2);
+        $temperature = $this->get_numeric_option($options, 'temperature', 0.2, 0, 1, 0.2);
         $max_output_tokens = (int) $this->get_numeric_option($options, 'max_output_tokens', 256, 1, 100000, 256);
         $timeout = (int) $this->get_numeric_option($options, 'timeout', 45, 5, 120, 45);
-        $session = 'aiseo-' . substr(md5((string) home_url('/')), 0, 20);
+        $result = $this->post_json('https://api.anthropic.com/v1/messages', array(
+            'model' => $model,
+            'max_tokens' => $max_output_tokens,
+            'temperature' => $temperature,
+            'messages' => array(
+                array(
+                    'role' => 'user',
+                    'content' => $prompt
+                )
+            )
+        ), array(
+            'x-api-key' => $api_key,
+            'anthropic-version' => '2023-06-01'
+        ), $timeout);
+        if (!$result['ok']) {
+            return array('ok' => false, 'error' => $this->extract_error_message($result), 'provider' => 'claude', 'model' => $model, 'http_code' => $result['code']);
+        }
+        $text = $this->extract_claude_text($result['data']);
+        if ($text === '') {
+            return array('ok' => false, 'error' => __('Claude response did not contain text output', 'ai-seo-autofix'), 'provider' => 'claude', 'model' => $model, 'http_code' => $result['code'], 'raw' => $result['data']);
+        }
+        return array('ok' => true, 'provider' => 'claude', 'model' => $model, 'text' => $text, 'raw' => $result['data']);
+    }
 
+    private function call_deepseek($prompt, $options) {
+        $api_key = trim((string) $this->get_setting('deepseek_api_key', ''));
+        if ($api_key === '') {
+            return array('ok' => false, 'error' => __('Missing DeepSeek API key', 'ai-seo-autofix'), 'provider' => 'deepseek');
+        }
+        $model = $this->selected_model('deepseek_model', $options);
+        if ($model === '') {
+            $listed = $this->list_deepseek_models($api_key);
+            $model = $this->preferred_deepseek_model(isset($listed['models']) ? $listed['models'] : array());
+        }
+        $max_output_tokens = (int) $this->get_numeric_option($options, 'max_output_tokens', 256, 1, 100000, 256);
+        $timeout = (int) $this->get_numeric_option($options, 'timeout', 45, 5, 120, 45);
         $payload = array(
             'model' => $model,
             'messages' => array(
@@ -359,26 +477,22 @@ class AISEO_LLM_Client {
                     'content' => $prompt
                 )
             ),
-            'temperature' => $temperature,
             'max_tokens' => $max_output_tokens
         );
-
-        $result = $this->post_json($endpoint, $payload, array(
-            'Authorization' => 'Bearer ' . $api_key,
-            'x-opencode-session' => $session
-        ), $timeout);
-
-        if (!$result['ok']) {
-            $message = $this->extract_error_message($result);
-            return array('ok' => false, 'error' => $message, 'provider' => 'opencode', 'model' => $model, 'http_code' => $result['code']);
+        if (strpos($model, 'reasoner') === false) {
+            $payload['temperature'] = $this->get_numeric_option($options, 'temperature', 0.2, 0, 2, 0.2);
         }
-
+        $result = $this->post_json('https://api.deepseek.com/chat/completions', $payload, array(
+            'Authorization' => 'Bearer ' . $api_key
+        ), $timeout);
+        if (!$result['ok']) {
+            return array('ok' => false, 'error' => $this->extract_error_message($result), 'provider' => 'deepseek', 'model' => $model, 'http_code' => $result['code']);
+        }
         $text = $this->extract_openai_text($result['data']);
         if ($text === '') {
-            return array('ok' => false, 'error' => __('OpenCode response did not contain text output', 'ai-seo-autofix'), 'provider' => 'opencode', 'model' => $model, 'http_code' => $result['code'], 'raw' => $result['data']);
+            return array('ok' => false, 'error' => __('DeepSeek response did not contain text output', 'ai-seo-autofix'), 'provider' => 'deepseek', 'model' => $model, 'http_code' => $result['code'], 'raw' => $result['data']);
         }
-
-        return array('ok' => true, 'provider' => 'opencode', 'model' => $model, 'text' => $text, 'raw' => $result['data']);
+        return array('ok' => true, 'provider' => 'deepseek', 'model' => $model, 'text' => $text, 'raw' => $result['data']);
     }
 
     public function list_grok_models($api_key) {
@@ -458,10 +572,7 @@ class AISEO_LLM_Client {
             return array('ok' => false, 'error' => __('Missing Grok API key', 'ai-seo-autofix'), 'provider' => 'grok');
         }
 
-        $model = trim((string) $this->get_setting('grok_model', ''));
-        if (isset($options['model']) && trim((string) $options['model']) !== '') {
-            $model = trim((string) $options['model']);
-        }
+        $model = $this->selected_model('grok_model', $options);
         if ($model === '') {
             $listed = $this->list_grok_models($api_key);
             $model = $this->preferred_grok_model(isset($listed['models']) ? $listed['models'] : array());
@@ -491,6 +602,103 @@ class AISEO_LLM_Client {
         }
 
         return array('ok' => true, 'provider' => 'grok', 'model' => $model, 'text' => $text, 'raw' => $result['data']);
+    }
+
+    private function selected_model($setting_key, $options) {
+        if (isset($options['model']) && trim((string) $options['model']) !== '') {
+            return trim((string) $options['model']);
+        }
+        return trim((string) $this->get_setting($setting_key, ''));
+    }
+
+    private function fetch_model_rows($url, $headers, $label) {
+        if (!AISEO_Utils::external_requests_allowed()) {
+            return array('ok' => false, 'error' => __('External API requests are disabled in settings.', 'ai-seo-autofix'), 'models' => array(), 'rows' => array());
+        }
+        $headers['Accept'] = 'application/json';
+        $headers['User-Agent'] = 'AISEO-AutoFix/' . (defined('AISEO_AUTOFIX_VERSION') ? AISEO_AUTOFIX_VERSION : '0.1');
+        $response = wp_remote_get($url, array(
+            'timeout' => 20,
+            'headers' => $headers
+        ));
+        if (is_wp_error($response)) {
+            return array('ok' => false, 'error' => $response->get_error_message(), 'models' => array(), 'rows' => array());
+        }
+        $code = (int) wp_remote_retrieve_response_code($response);
+        $data = json_decode((string) wp_remote_retrieve_body($response), true);
+        if ($code < 200 || $code >= 300 || !is_array($data)) {
+            $message = '';
+            if (is_array($data) && !empty($data['error']['message'])) {
+                $message = (string) $data['error']['message'];
+            } elseif (is_array($data) && isset($data['error']) && is_string($data['error'])) {
+                $message = $data['error'];
+            }
+            if ($message === '') {
+                $message = sprintf(__('HTTP %1$d from %2$s', 'ai-seo-autofix'), $code, $label);
+            }
+            return array('ok' => false, 'error' => $message, 'models' => array(), 'rows' => array());
+        }
+        $rows = array();
+        if (isset($data['data']) && is_array($data['data'])) {
+            $rows = $data['data'];
+        } elseif (isset($data['models']) && is_array($data['models'])) {
+            $rows = $data['models'];
+        }
+        return array('ok' => true, 'rows' => $rows, 'data' => $data);
+    }
+
+    private function model_row_id($row) {
+        if (is_array($row) && isset($row['id'])) {
+            return trim((string) $row['id']);
+        }
+        if (is_string($row)) {
+            return trim($row);
+        }
+        return '';
+    }
+
+    private function extract_claude_text($data) {
+        if (!is_array($data) || empty($data['content']) || !is_array($data['content'])) {
+            return '';
+        }
+        $parts = array();
+        foreach ($data['content'] as $block) {
+            if (is_array($block) && isset($block['type'], $block['text']) && $block['type'] === 'text') {
+                $parts[] = (string) $block['text'];
+            }
+        }
+        return trim(implode("\n", $parts));
+    }
+
+    private function compare_claude_models($left, $right) {
+        $rank = function ($id) {
+            if (strpos((string) $id, 'sonnet') !== false) {
+                return 0;
+            }
+            if (strpos((string) $id, 'haiku') !== false) {
+                return 1;
+            }
+            if (strpos((string) $id, 'opus') !== false) {
+                return 2;
+            }
+            return 3;
+        };
+        $left_rank = $rank($left);
+        $right_rank = $rank($right);
+        if ($left_rank === $right_rank) {
+            return strcmp((string) $right, (string) $left);
+        }
+        return $left_rank < $right_rank ? -1 : 1;
+    }
+
+    private function compare_deepseek_models($left, $right) {
+        $rank = array('deepseek-chat' => 0, 'deepseek-reasoner' => 1);
+        $left_rank = isset($rank[$left]) ? $rank[$left] : 10;
+        $right_rank = isset($rank[$right]) ? $rank[$right] : 10;
+        if ($left_rank === $right_rank) {
+            return strcmp((string) $left, (string) $right);
+        }
+        return $left_rank < $right_rank ? -1 : 1;
     }
 
     private function is_grok_text_model($id) {
@@ -841,7 +1049,7 @@ class AISEO_LLM_Client {
 
     private function normalize_provider($provider) {
         $provider = strtolower(trim((string) $provider));
-        if (!in_array($provider, array('openai', 'gemini', 'opencode', 'grok'), true)) {
+        if (!in_array($provider, array('openai', 'gemini', 'claude', 'deepseek', 'grok'), true)) {
             $provider = 'openai';
         }
         return $provider;
@@ -852,7 +1060,7 @@ class AISEO_LLM_Client {
         if ($this->provider_has_api_key($provider)) {
             return $provider;
         }
-        if ($provider === 'opencode' || $provider === 'grok') {
+        if (in_array($provider, array('claude', 'deepseek', 'grok'), true)) {
             return '';
         }
 
@@ -869,8 +1077,11 @@ class AISEO_LLM_Client {
         if ($provider === 'gemini') {
             return trim((string) $this->get_setting('gemini_api_key', '')) !== '';
         }
-        if ($provider === 'opencode') {
-            return trim((string) $this->get_setting('opencode_api_key', '')) !== '';
+        if ($provider === 'claude') {
+            return trim((string) $this->get_setting('claude_api_key', '')) !== '';
+        }
+        if ($provider === 'deepseek') {
+            return trim((string) $this->get_setting('deepseek_api_key', '')) !== '';
         }
         if ($provider === 'grok') {
             return trim((string) $this->get_setting('grok_api_key', '')) !== '';

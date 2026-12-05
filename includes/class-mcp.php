@@ -237,8 +237,8 @@ class AISEO_MCP {
             'gsc_property' => isset($settings['gsc_primary_property']) ? (string) $settings['gsc_primary_property'] : '',
             'ai_provider' => $provider,
             'ai_configured' => $this->provider_configured($settings, $provider),
-            'opencode_plan' => isset($settings['opencode_plan']) ? (string) $settings['opencode_plan'] : '',
-            'opencode_model' => isset($settings['opencode_model']) ? (string) $settings['opencode_model'] : '',
+            'claude_model' => isset($settings['claude_model']) ? (string) $settings['claude_model'] : '',
+            'deepseek_model' => isset($settings['deepseek_model']) ? (string) $settings['deepseek_model'] : '',
             'grok_model' => isset($settings['grok_model']) ? (string) $settings['grok_model'] : '',
             'ai_auto_apply' => !empty($settings['ai_auto_apply']) && (string) $settings['ai_auto_apply'] === '1',
             'issue_counts' => $counts
@@ -249,9 +249,11 @@ class AISEO_MCP {
         if ($provider === 'gemini') {
             return trim((string) (isset($settings['gemini_api_key']) ? $settings['gemini_api_key'] : '')) !== '';
         }
-        if ($provider === 'opencode') {
-            return trim((string) (isset($settings['opencode_api_key']) ? $settings['opencode_api_key'] : '')) !== ''
-                && trim((string) (isset($settings['opencode_model']) ? $settings['opencode_model'] : '')) !== '';
+        if ($provider === 'claude') {
+            return trim((string) (isset($settings['claude_api_key']) ? $settings['claude_api_key'] : '')) !== '';
+        }
+        if ($provider === 'deepseek') {
+            return trim((string) (isset($settings['deepseek_api_key']) ? $settings['deepseek_api_key'] : '')) !== '';
         }
         if ($provider === 'grok') {
             return trim((string) (isset($settings['grok_api_key']) ? $settings['grok_api_key'] : '')) !== '';

@@ -39,7 +39,7 @@ class AISEO_Admin_UI {
         add_action('admin_post_aiseo_run_robots_scan', array($this, 'handle_run_robots_scan'));
         add_action('admin_post_aiseo_ping_sitemap', array($this, 'handle_ping_sitemap'));
         add_action('admin_post_aiseo_mcp_token', array($this, 'handle_mcp_token'));
-        add_action('admin_post_aiseo_grok_models', array($this, 'handle_grok_models'));
+        add_action('admin_post_aiseo_refresh_models', array($this, 'handle_refresh_models'));
         add_action('wp_ajax_aiseo_bulk_fix_safe_issues', array($this, 'handle_bulk_fix_safe_issues'));
         add_action('wp_ajax_aiseo_generate_gap_content', array($this, 'handle_generate_gap_content'));
         add_action('wp_ajax_aiseo_insert_gap_content', array($this, 'handle_insert_gap_content'));
@@ -1594,14 +1594,12 @@ class AISEO_Admin_UI {
         $llm_provider = isset($settings['llm_provider']) ? $settings['llm_provider'] : 'openai';
         $openai_api_key = isset($settings['openai_api_key']) ? $settings['openai_api_key'] : '';
         $gemini_api_key = isset($settings['gemini_api_key']) ? $settings['gemini_api_key'] : '';
-        $opencode_api_key = isset($settings['opencode_api_key']) ? $settings['opencode_api_key'] : '';
-        $opencode_model = isset($settings['opencode_model']) ? $settings['opencode_model'] : '';
-        $opencode_plan = isset($settings['opencode_plan']) ? $settings['opencode_plan'] : 'go';
+        $claude_api_key = isset($settings['claude_api_key']) ? $settings['claude_api_key'] : '';
+        $claude_model = isset($settings['claude_model']) ? $settings['claude_model'] : '';
+        $deepseek_api_key = isset($settings['deepseek_api_key']) ? $settings['deepseek_api_key'] : '';
+        $deepseek_model = isset($settings['deepseek_model']) ? $settings['deepseek_model'] : '';
         $grok_api_key = isset($settings['grok_api_key']) ? $settings['grok_api_key'] : '';
         $grok_model = isset($settings['grok_model']) ? $settings['grok_model'] : '';
-        if (!in_array($opencode_plan, array('go', 'payg'), true)) {
-            $opencode_plan = 'go';
-        }
         $ai_auto_apply = isset($settings['ai_auto_apply']) ? $settings['ai_auto_apply'] : (isset($settings['llm_root_power']) ? $settings['llm_root_power'] : '0');
         $allow_override_yoast_meta = isset($settings['allow_override_existing_yoast_meta']) ? $settings['allow_override_existing_yoast_meta'] : '0';
         if (isset($settings['allow_external_requests'])) {
@@ -1615,48 +1613,26 @@ class AISEO_Admin_UI {
         echo '<tr><th scope="row">' . esc_html__('Provider', 'ai-seo-autofix') . '</th><td><select name="llm_provider">';
         echo '<option value="openai" ' . selected('openai', $llm_provider, false) . '>' . esc_html__('OpenAI', 'ai-seo-autofix') . '</option>';
         echo '<option value="gemini" ' . selected('gemini', $llm_provider, false) . '>' . esc_html__('Gemini', 'ai-seo-autofix') . '</option>';
-        echo '<option value="opencode" ' . selected('opencode', $llm_provider, false) . '>' . esc_html__('OpenCode', 'ai-seo-autofix') . '</option>';
+        echo '<option value="claude" ' . selected('claude', $llm_provider, false) . '>' . esc_html__('Claude', 'ai-seo-autofix') . '</option>';
+        echo '<option value="deepseek" ' . selected('deepseek', $llm_provider, false) . '>' . esc_html__('DeepSeek', 'ai-seo-autofix') . '</option>';
         echo '<option value="grok" ' . selected('grok', $llm_provider, false) . '>' . esc_html__('Grok', 'ai-seo-autofix') . '</option>';
         echo '</select></td></tr>';
         echo '<tr><th scope="row">' . esc_html__('OpenAI API Key', 'ai-seo-autofix') . '</th><td><input type="text" name="openai_api_key" class="regular-text" value="' . esc_attr($openai_api_key) . '"></td></tr>';
         echo '<tr><th scope="row">' . esc_html__('Gemini API Key', 'ai-seo-autofix') . '</th><td><input type="text" name="gemini_api_key" class="regular-text" value="' . esc_attr($gemini_api_key) . '"></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('OpenCode plan', 'ai-seo-autofix') . '</th><td><select name="opencode_plan">';
-        echo '<option value="go" ' . selected('go', $opencode_plan, false) . '>' . esc_html__('Go, Go Plus, or Go Teams', 'ai-seo-autofix') . '</option>';
-        echo '<option value="payg" ' . selected('payg', $opencode_plan, false) . '>' . esc_html__('Pay as you go (Console credits)', 'ai-seo-autofix') . '</option>';
-        echo '</select></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('OpenCode API Key', 'ai-seo-autofix') . '</th><td><input type="text" name="opencode_api_key" class="regular-text" value="' . esc_attr($opencode_api_key) . '" autocomplete="off">';
-        echo '<p class="description">' . esc_html__('In the OpenCode Console, open Account, then Personal API keys, and create a key. Paste the key that starts with oc_sk_.', 'ai-seo-autofix') . '</p></td></tr>';
-        echo '<tr><th scope="row">' . esc_html__('OpenCode model ID', 'ai-seo-autofix') . '</th><td><input type="text" name="opencode_model" class="regular-text" value="' . esc_attr($opencode_model) . '" placeholder="kimi-k3">';
-        echo '<p class="description">' . esc_html__('Copy the model ID from the OpenCode Console model list. Open Go or Models, find the model, and copy only the ID, such as kimi-k3 or glm-5.3. Leave off any opencode-go/ prefix. Free chat models work only inside the OpenCode app and are rejected here.', 'ai-seo-autofix') . '</p></td></tr>';
+        echo '<tr><th scope="row">' . esc_html__('Claude API Key', 'ai-seo-autofix') . '</th><td><input type="text" name="claude_api_key" class="regular-text" value="' . esc_attr($claude_api_key) . '" autocomplete="off">';
+        echo '<p class="description">' . esc_html__('Create a key at https://console.anthropic.com/settings/keys and paste it here. Save settings, then choose a model from the list.', 'ai-seo-autofix') . '</p></td></tr>';
+        echo '<tr><th scope="row">' . esc_html__('Claude model', 'ai-seo-autofix') . '</th><td>';
+        $this->render_model_picker('claude', 'claude_model', $claude_api_key, $claude_model, 'claude-sonnet-4-5', __('Models load from Claude after the key is saved. Pick the one this site should use.', 'ai-seo-autofix'));
+        echo '</td></tr>';
+        echo '<tr><th scope="row">' . esc_html__('DeepSeek API Key', 'ai-seo-autofix') . '</th><td><input type="text" name="deepseek_api_key" class="regular-text" value="' . esc_attr($deepseek_api_key) . '" autocomplete="off">';
+        echo '<p class="description">' . esc_html__('Create a key at https://platform.deepseek.com/api_keys and paste it here. Save settings, then choose a model from the list.', 'ai-seo-autofix') . '</p></td></tr>';
+        echo '<tr><th scope="row">' . esc_html__('DeepSeek model', 'ai-seo-autofix') . '</th><td>';
+        $this->render_model_picker('deepseek', 'deepseek_model', $deepseek_api_key, $deepseek_model, 'deepseek-chat', __('Models load from DeepSeek after the key is saved. Pick the one this site should use.', 'ai-seo-autofix'));
+        echo '</td></tr>';
         echo '<tr><th scope="row">' . esc_html__('Grok API Key', 'ai-seo-autofix') . '</th><td><input type="text" name="grok_api_key" class="regular-text" value="' . esc_attr($grok_api_key) . '" autocomplete="off">';
-        echo '<p class="description">' . esc_html__('Create a key at https://grok.com/dashboard/api-keys and paste it here. Save settings, and the model list loads from Grok.', 'ai-seo-autofix') . '</p></td></tr>';
+        echo '<p class="description">' . esc_html__('Create a key at https://grok.com/dashboard/api-keys and paste it here. Save settings, then choose a model from the list.', 'ai-seo-autofix') . '</p></td></tr>';
         echo '<tr><th scope="row">' . esc_html__('Grok model', 'ai-seo-autofix') . '</th><td>';
-        $grok_choices = array();
-        $grok_note = '';
-        if (trim((string) $grok_api_key) !== '') {
-            $grok_loaded = $this->cached_grok_models($grok_api_key);
-            $grok_choices = $grok_loaded['models'];
-            $grok_note = $grok_loaded['error'];
-        }
-        if ($grok_model !== '' && !in_array($grok_model, $grok_choices, true)) {
-            array_unshift($grok_choices, $grok_model);
-        }
-        if (!empty($grok_choices)) {
-            echo '<select name="grok_model">';
-            foreach ($grok_choices as $choice) {
-                echo '<option value="' . esc_attr($choice) . '" ' . selected($choice, $grok_model, false) . '>' . esc_html($choice) . '</option>';
-            }
-            echo '</select>';
-            $grok_refresh = wp_nonce_url(admin_url('admin-post.php?action=aiseo_grok_models'), 'aiseo_grok_models');
-            echo ' <a class="button" href="' . esc_url($grok_refresh) . '">' . esc_html__('Refresh models', 'ai-seo-autofix') . '</a>';
-            echo '<p class="description">' . esc_html__('Models are fetched from https://api.x.ai/v1/models with your Grok key. Image, video, and voice models are left out.', 'ai-seo-autofix') . '</p>';
-        } else {
-            echo '<input type="text" name="grok_model" class="regular-text" value="' . esc_attr($grok_model) . '" placeholder="grok-4.7">';
-            echo '<p class="description">' . esc_html__('Save a Grok API key first. The model menu fills itself from Grok. Until then you can type a model ID such as grok-4.7.', 'ai-seo-autofix') . '</p>';
-        }
-        if ($grok_note !== '') {
-            echo '<p class="description">' . esc_html($grok_note) . '</p>';
-        }
+        $this->render_model_picker('grok', 'grok_model', $grok_api_key, $grok_model, 'grok-4.7', __('Models load from Grok after the key is saved. Image, video, and voice models are left out. Pick the one this site should use.', 'ai-seo-autofix'));
         echo '</td></tr>';
         echo '<tr><th scope="row">' . esc_html__('AI Auto-Apply', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="ai_auto_apply" value="1" ' . checked('1', $ai_auto_apply, false) . '> ' . esc_html__('Enable (default off: approval first)', 'ai-seo-autofix') . '</label></td></tr>';
         echo '<tr><th scope="row">' . esc_html__('Override Existing Yoast Meta', 'ai-seo-autofix') . '</th><td><label><input type="checkbox" name="allow_override_existing_yoast_meta" value="1" ' . checked('1', $allow_override_yoast_meta, false) . '> ' . esc_html__('Allow AI to replace already-set Yoast title/meta description', 'ai-seo-autofix') . '</label></td></tr>';
@@ -1686,7 +1662,7 @@ class AISEO_Admin_UI {
         $token_for_docs = $mcp_token !== '' ? $mcp_token : 'YOUR_TOKEN';
         $bearer = 'Authorization: Bearer ' . $token_for_docs;
         echo '<h3>' . esc_html__('Add this connector', 'ai-seo-autofix') . '</h3>';
-        echo '<p>' . esc_html__('Use the connector URL and this header in every client. The token does not reveal your OpenAI, Gemini, OpenCode, Grok, or Search Console secrets.', 'ai-seo-autofix') . '</p>';
+        echo '<p>' . esc_html__('Use the connector URL and this header in every client. The token does not reveal your OpenAI, Gemini, Claude, DeepSeek, Grok, or Search Console secrets.', 'ai-seo-autofix') . '</p>';
         echo '<p><code>' . esc_html($bearer) . '</code></p>';
 
         echo '<p><strong>' . esc_html__('Grok', 'ai-seo-autofix') . '</strong><br>';
@@ -2501,25 +2477,13 @@ class AISEO_Admin_UI {
         $settings['gsc_primary_property'] = isset($_POST['gsc_primary_property']) ? sanitize_text_field($_POST['gsc_primary_property']) : '';
 
         $posted_provider = isset($_POST['llm_provider']) ? sanitize_key(wp_unslash($_POST['llm_provider'])) : 'openai';
-        $settings['llm_provider'] = in_array($posted_provider, array('openai', 'gemini', 'opencode', 'grok'), true) ? $posted_provider : 'openai';
+        $settings['llm_provider'] = in_array($posted_provider, array('openai', 'gemini', 'claude', 'deepseek', 'grok'), true) ? $posted_provider : 'openai';
         $settings['openai_api_key'] = isset($_POST['openai_api_key']) ? sanitize_text_field(wp_unslash($_POST['openai_api_key'])) : '';
         $settings['gemini_api_key'] = isset($_POST['gemini_api_key']) ? sanitize_text_field(wp_unslash($_POST['gemini_api_key'])) : '';
-        $settings['opencode_api_key'] = isset($_POST['opencode_api_key']) ? sanitize_text_field(wp_unslash($_POST['opencode_api_key'])) : '';
-        $settings['opencode_model'] = isset($_POST['opencode_model']) ? sanitize_text_field(wp_unslash($_POST['opencode_model'])) : '';
-        $settings['opencode_model'] = trim(preg_replace('#^opencode-go/#i', '', $settings['opencode_model']));
-        $posted_plan = isset($_POST['opencode_plan']) ? sanitize_key(wp_unslash($_POST['opencode_plan'])) : 'go';
-        $settings['opencode_plan'] = $posted_plan === 'payg' ? 'payg' : 'go';
-        $previous_grok_key = isset($settings['grok_api_key']) ? (string) $settings['grok_api_key'] : '';
-        $settings['grok_api_key'] = isset($_POST['grok_api_key']) ? sanitize_text_field(wp_unslash($_POST['grok_api_key'])) : '';
-        $settings['grok_model'] = isset($_POST['grok_model']) ? sanitize_text_field(wp_unslash($_POST['grok_model'])) : '';
-        if ($previous_grok_key !== $settings['grok_api_key']) {
-            delete_transient('aiseo_grok_models');
-        }
-        if ($settings['grok_api_key'] !== '' && $settings['grok_model'] === '') {
-            $listed = $this->cached_grok_models($settings['grok_api_key']);
-            $client = $this->llm ? $this->llm : new AISEO_LLM_Client();
-            $settings['grok_model'] = $client->preferred_grok_model($listed['models']);
-        }
+        unset($settings['opencode_api_key'], $settings['opencode_model'], $settings['opencode_plan']);
+        $this->save_provider_model($settings, 'claude', 'claude_api_key', 'claude_model', 'preferred_claude_model');
+        $this->save_provider_model($settings, 'deepseek', 'deepseek_api_key', 'deepseek_model', 'preferred_deepseek_model');
+        $this->save_provider_model($settings, 'grok', 'grok_api_key', 'grok_model', 'preferred_grok_model');
         $settings['ai_auto_apply'] = isset($_POST['ai_auto_apply']) ? '1' : '0';
         $settings['llm_root_power'] = $settings['ai_auto_apply'];
         $settings['allow_override_existing_yoast_meta'] = isset($_POST['allow_override_existing_yoast_meta']) ? '1' : '0';
@@ -2586,9 +2550,51 @@ class AISEO_Admin_UI {
         ));
     }
 
-    private function cached_grok_models($api_key) {
+    private function render_model_picker($provider, $field, $api_key, $selected, $placeholder, $help) {
+        $choices = array();
+        $note = '';
+        if (trim((string) $api_key) !== '') {
+            $loaded = $this->cached_provider_models($provider, $api_key);
+            $choices = $loaded['models'];
+            $note = $loaded['error'];
+        }
+        if ($selected !== '' && !in_array($selected, $choices, true)) {
+            array_unshift($choices, $selected);
+        }
+        if (!empty($choices)) {
+            echo '<select name="' . esc_attr($field) . '">';
+            foreach ($choices as $choice) {
+                echo '<option value="' . esc_attr($choice) . '" ' . selected($choice, $selected, false) . '>' . esc_html($choice) . '</option>';
+            }
+            echo '</select>';
+            $refresh = wp_nonce_url(admin_url('admin-post.php?action=aiseo_refresh_models&provider=' . rawurlencode($provider)), 'aiseo_refresh_models');
+            echo ' <a class="button" href="' . esc_url($refresh) . '">' . esc_html__('Refresh models', 'ai-seo-autofix') . '</a>';
+        } else {
+            echo '<input type="text" name="' . esc_attr($field) . '" class="regular-text" value="' . esc_attr($selected) . '" placeholder="' . esc_attr($placeholder) . '">';
+        }
+        echo '<p class="description">' . esc_html($help) . '</p>';
+        if ($note !== '') {
+            echo '<p class="description">' . esc_html($note) . '</p>';
+        }
+    }
+
+    private function save_provider_model(&$settings, $provider, $key_field, $model_field, $prefer_method) {
+        $previous = isset($settings[$key_field]) ? (string) $settings[$key_field] : '';
+        $settings[$key_field] = isset($_POST[$key_field]) ? sanitize_text_field(wp_unslash($_POST[$key_field])) : '';
+        $settings[$model_field] = isset($_POST[$model_field]) ? sanitize_text_field(wp_unslash($_POST[$model_field])) : '';
+        if ($previous !== $settings[$key_field]) {
+            delete_transient('aiseo_' . $provider . '_models');
+        }
+        if ($settings[$key_field] !== '' && $settings[$model_field] === '') {
+            $listed = $this->cached_provider_models($provider, $settings[$key_field]);
+            $client = $this->llm ? $this->llm : new AISEO_LLM_Client();
+            $settings[$model_field] = $client->$prefer_method($listed['models']);
+        }
+    }
+
+    private function cached_provider_models($provider, $api_key) {
         $api_key = trim((string) $api_key);
-        $cache_key = 'aiseo_grok_models';
+        $cache_key = 'aiseo_' . $provider . '_models';
         $cached = get_transient($cache_key);
         if (is_array($cached) && isset($cached['key_hash'], $cached['models']) && hash_equals((string) $cached['key_hash'], md5($api_key))) {
             return array(
@@ -2597,11 +2603,12 @@ class AISEO_Admin_UI {
             );
         }
         $client = $this->llm ? $this->llm : new AISEO_LLM_Client();
-        $result = $client->list_grok_models($api_key);
+        $method = 'list_' . $provider . '_models';
+        $result = method_exists($client, $method) ? $client->$method($api_key) : array('ok' => false, 'error' => __('Unknown provider', 'ai-seo-autofix'));
         if (empty($result['ok'])) {
             return array(
                 'models' => array(),
-                'error' => isset($result['error']) ? (string) $result['error'] : __('Could not load Grok models.', 'ai-seo-autofix')
+                'error' => isset($result['error']) ? (string) $result['error'] : __('Could not load models.', 'ai-seo-autofix')
             );
         }
         $models = isset($result['models']) && is_array($result['models']) ? $result['models'] : array();
@@ -2643,13 +2650,16 @@ class AISEO_Admin_UI {
         ), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
     }
 
-    public function handle_grok_models() {
+    public function handle_refresh_models() {
         if (!current_user_can('manage_options')) {
             wp_die(esc_html__('Unauthorized', 'ai-seo-autofix'));
         }
-        check_admin_referer('aiseo_grok_models');
-        delete_transient('aiseo_grok_models');
-        wp_safe_redirect(admin_url('admin.php?page=aiseo-settings&grok_models=1'));
+        check_admin_referer('aiseo_refresh_models');
+        $provider = isset($_GET['provider']) ? sanitize_key(wp_unslash($_GET['provider'])) : '';
+        if (in_array($provider, array('claude', 'deepseek', 'grok'), true)) {
+            delete_transient('aiseo_' . $provider . '_models');
+        }
+        wp_safe_redirect(admin_url('admin.php?page=aiseo-settings&models=1'));
         exit;
     }
 
