@@ -15,6 +15,8 @@ class AISEO_Admin_UI {
         $this->db = $db;
         $this->llm = $llm_client;
 
+        add_action('admin_init', array($this, 'maybe_start_onboarding'));
+        add_action('admin_notices', array($this, 'render_setup_notice'));
         add_action('admin_menu', array($this, 'register_menu'));
         add_action('admin_enqueue_scripts', array($this, 'enqueue_admin_assets'));
         add_action('admin_post_aiseo_run_daily', array($this, 'handle_run_daily'));
@@ -30,6 +32,7 @@ class AISEO_Admin_UI {
         add_action('admin_post_aiseo_llm_root_apply_fix', array($this, 'handle_llm_root_apply_fix'));
         add_action('admin_post_aiseo_llm_apply_fix', array($this, 'handle_llm_apply_fix'));
         add_action('admin_post_aiseo_gsc_oauth', array($this, 'handle_gsc_oauth'));
+        add_action('admin_post_aiseo_skip_onboarding', array($this, 'handle_skip_onboarding'));
         add_action('admin_post_aiseo_gsc_disconnect', array($this, 'handle_gsc_disconnect'));
         add_action('admin_post_aiseo_gsc_fetch_properties', array($this, 'handle_gsc_fetch_properties'));
         add_action('admin_post_aiseo_run_robots_scan', array($this, 'handle_run_robots_scan'));
@@ -563,6 +566,84 @@ class AISEO_Admin_UI {
         }
 
         echo '</div>';
+        $this->render_onboarding($gsc_connected, $gsc_connect_url);
+    }
+
+    public function maybe_start_onboarding() {
+        if (!is_admin() || wp_doing_ajax() || wp_doing_cron() || is_network_admin()) {
+            return;
+        }
+        if (!current_user_can('manage_options')) {
+            return;
+        }
+        if (get_transient('aiseo_start_onboarding') !== '1') {
+            return;
+        }
+        delete_transient('aiseo_start_onboarding');
+        if ($this->gsc_is_connected()) {
+            return;
+        }
+        $page = isset($_GET['page']) ? sanitize_key(wp_unslash($_GET['page'])) : '';
+        $setup = isset($_GET['aiseo_setup']) ? sanitize_text_field(wp_unslash($_GET['aiseo_setup'])) : '';
+        if ($page === 'aiseo-dashboard' && $setup === '1') {
+            return;
+        }
+        wp_safe_redirect(admin_url('admin.php?page=aiseo-dashboard&aiseo_setup=1'));
+        exit;
+    }
+
+    public function render_setup_notice() {
+        if (!current_user_can('manage_options') || $this->gsc_is_connected()) {
+            return;
+        }
+        $page = isset($_GET['page']) ? sanitize_key(wp_unslash($_GET['page'])) : '';
+        $setup = isset($_GET['aiseo_setup']) ? sanitize_text_field(wp_unslash($_GET['aiseo_setup'])) : '';
+        if ($page === 'aiseo-dashboard' && $setup === '1') {
+            return;
+        }
+        $url = admin_url('admin.php?page=aiseo-dashboard&aiseo_setup=1');
+        echo '<div class="notice notice-info aiseo-setup-notice"><p>';
+        echo '<strong>' . esc_html__('AISEO setup is waiting.', 'ai-seo-autofix') . '</strong> ';
+        echo esc_html__('Connect Google Search Console to start reading queries, pages, and indexing data.', 'ai-seo-autofix') . ' ';
+        echo '<a class="button button-primary" href="' . esc_url($url) . '">' . esc_html__('Start setup', 'ai-seo-autofix') . '</a>';
+        echo '</p></div>';
+    }
+
+    public function handle_skip_onboarding() {
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html__('Unauthorized', 'ai-seo-autofix'));
+        }
+        check_admin_referer('aiseo_skip_onboarding');
+        wp_safe_redirect(admin_url('admin.php?page=aiseo-dashboard'));
+        exit;
+    }
+
+    private function gsc_is_connected() {
+        $tokens = (new AISEO_Auth())->get_tokens();
+        return !empty($tokens['access_token']);
+    }
+
+    private function render_onboarding($connected, $connect_url) {
+        $setup = isset($_GET['aiseo_setup']) ? sanitize_text_field(wp_unslash($_GET['aiseo_setup'])) : '';
+        if ($connected || $setup !== '1') {
+            return;
+        }
+        $skip = wp_nonce_url(admin_url('admin-post.php?action=aiseo_skip_onboarding'), 'aiseo_skip_onboarding');
+        echo '<div class="aiseo-onboarding" role="dialog" aria-modal="true" aria-labelledby="aiseo-onboarding-title">';
+        echo '<div class="aiseo-onboarding-card">';
+        echo '<p class="aiseo-onboarding-kicker">' . esc_html__('AISEO setup', 'ai-seo-autofix') . '</p>';
+        echo '<h2 id="aiseo-onboarding-title">' . esc_html__('Connect Search Console', 'ai-seo-autofix') . '</h2>';
+        echo '<p>' . esc_html__('AISEO uses your own Search Console property to find queries, pages, and indexing issues. Google asks for that access once. No separate Google Cloud app is required.', 'ai-seo-autofix') . '</p>';
+        echo '<div class="aiseo-onboarding-actions">';
+        if ($connect_url !== '') {
+            echo '<a class="button button-primary button-hero" href="' . esc_url($connect_url) . '">' . esc_html__('Connect Google Search Console', 'ai-seo-autofix') . '</a>';
+        } else {
+            echo '<p class="aiseo-text-danger">' . esc_html__('Search Console connect requires an HTTPS site.', 'ai-seo-autofix') . '</p>';
+        }
+        echo '<a class="button button-link" href="' . esc_url($skip) . '">' . esc_html__('Skip for now', 'ai-seo-autofix') . '</a>';
+        echo '</div>';
+        echo '<p class="aiseo-onboarding-note">' . esc_html__('If you skip, a notice stays in wp-admin with Start setup until Search Console is connected.', 'ai-seo-autofix') . '</p>';
+        echo '</div></div>';
     }
 
     public function render_issues() {

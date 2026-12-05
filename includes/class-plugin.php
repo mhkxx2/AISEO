@@ -47,6 +47,11 @@ class AISEO_Plugin {
         $db = new AISEO_DB();
         $db->create_tables();
         AISEO_Scheduler::activate();
+        $auth = new AISEO_Auth();
+        $tokens = $auth->get_tokens();
+        if (empty($tokens['access_token'])) {
+            set_transient('aiseo_start_onboarding', '1', MINUTE_IN_SECONDS);
+        }
     }
 
     public static function deactivate() {

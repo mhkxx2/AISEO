@@ -943,6 +943,69 @@ Table of Contents:
   color: #7f1d1d;
 }
 
+.aiseo-onboarding {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.aiseo-onboarding-card {
+  width: min(34rem, 100%);
+  background: #fff;
+  color: #0f172a;
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+}
+
+.aiseo-onboarding-kicker {
+  margin: 0 0 8px;
+  color: #0061ff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.aiseo-onboarding-step {
+  display: none;
+}
+
+.aiseo-onboarding-step.is-active {
+  display: block;
+}
+
+.aiseo-onboarding-card h2 {
+  margin: 0 0 8px;
+}
+
+.aiseo-onboarding-card p,
+.aiseo-onboarding-card li {
+  color: #334155;
+}
+
+.aiseo-onboarding-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 16px;
+}
+
+.aiseo-onboarding-note {
+  margin: 16px 0 0;
+  font-size: 13px;
+}
+
+.aiseo-setup-notice .button {
+  margin-left: 8px;
+  vertical-align: baseline;
+}
+
 /* 11. Responsive */
 @media (max-width: 1200px) {
   .aiseo-stat-grid {
