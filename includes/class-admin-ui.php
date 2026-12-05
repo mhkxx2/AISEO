@@ -1669,7 +1669,7 @@ class AISEO_Admin_UI {
 
         $post_id = isset($evidence['post_id']) ? (int) $evidence['post_id'] : 0;
         if ($post_id <= 0 && !empty($issue['url'])) {
-            $post_id = (int) url_to_postid((string) $issue['url']);
+            $post_id = (int) AISEO_Utils::url_to_post_id((string) $issue['url']);
         }
         if ($post_id <= 0) {
             wp_send_json_error(array('message' => __('Unable to resolve post for this issue.', 'ai-seo-autofix')));
@@ -1738,7 +1738,7 @@ class AISEO_Admin_UI {
         $evidence = !empty($issue['evidence_json']) ? AISEO_Utils::json_decode($issue['evidence_json']) : array();
         $post_id = isset($evidence['post_id']) ? (int) $evidence['post_id'] : 0;
         if ($post_id <= 0 && !empty($issue['url'])) {
-            $post_id = (int) url_to_postid((string) $issue['url']);
+            $post_id = (int) AISEO_Utils::url_to_post_id((string) $issue['url']);
         }
         if ($post_id <= 0) {
             wp_send_json_error(array('message' => __('Unable to resolve post for this issue.', 'ai-seo-autofix')));
@@ -1751,7 +1751,7 @@ class AISEO_Admin_UI {
 
         $block = '<h2>' . esc_html($heading) . '</h2>' . "\n\n" . '<p>' . esc_html($content) . '</p>';
         $block = wp_kses_post($block);
-        $new_content = rtrim($current_content) . "\n\n" . $block;
+        $new_content = $this->insert_gap_block($current_content, $block, $insertion_point);
 
         $updated = wp_update_post(array(
             'ID' => $post_id,
@@ -1778,6 +1778,37 @@ class AISEO_Admin_UI {
             'post_id' => $post_id,
             'issue_id' => $issue_id
         ));
+    }
+
+    private function insert_gap_block($current_content, $block, $insertion_point) {
+        $current_content = (string) $current_content;
+        $block = trim((string) $block);
+        $hint = strtolower(trim((string) $insertion_point));
+        if ($current_content === '' || $block === '') {
+            return $block !== '' ? $block : $current_content;
+        }
+
+        $offset = null;
+        if ($hint !== '' && (strpos($hint, 'before the conclusion') !== false || strpos($hint, 'before conclusion') !== false)) {
+            if (preg_match('/<h2[^>]*>[^<]*(conclusion|summary|final thoughts)[^<]*<\/h2>/i', $current_content, $match, PREG_OFFSET_CAPTURE)) {
+                $offset = (int) $match[0][1];
+                return substr($current_content, 0, $offset) . $block . "\n\n" . substr($current_content, $offset);
+            }
+        }
+        if ($hint !== '' && (strpos($hint, 'after the first h2') !== false || strpos($hint, 'after first h2') !== false || strpos($hint, 'after the first heading') !== false)) {
+            if (preg_match('/<\/h2>/i', $current_content, $match, PREG_OFFSET_CAPTURE)) {
+                $offset = (int) $match[0][1] + strlen($match[0][0]);
+                return substr($current_content, 0, $offset) . "\n\n" . $block . substr($current_content, $offset);
+            }
+        }
+        if ($hint !== '' && (strpos($hint, 'after the introduction') !== false || strpos($hint, 'after introduction') !== false || strpos($hint, 'after the intro') !== false)) {
+            if (preg_match('/<\/p>/i', $current_content, $match, PREG_OFFSET_CAPTURE)) {
+                $offset = (int) $match[0][1] + strlen($match[0][0]);
+                return substr($current_content, 0, $offset) . "\n\n" . $block . substr($current_content, $offset);
+            }
+        }
+
+        return rtrim($current_content) . "\n\n" . $block;
     }
 
     public function handle_bulk_optimize_low_ctr() {
@@ -3166,7 +3197,7 @@ class AISEO_Admin_UI {
             return (int) $evidence['post_id'];
         }
         if ($issue_url !== '') {
-            $post_id = (int) url_to_postid($issue_url);
+            $post_id = (int) AISEO_Utils::url_to_post_id($issue_url);
             if ($post_id > 0) {
                 return $post_id;
             }
@@ -3325,7 +3356,7 @@ class AISEO_Admin_UI {
             $post_id = (int) $evidence['post_id'];
         }
         if ($post_id <= 0 && is_array($issue) && !empty($issue['url'])) {
-            $post_id = (int) url_to_postid((string) $issue['url']);
+            $post_id = (int) AISEO_Utils::url_to_post_id((string) $issue['url']);
         }
         return $post_id;
     }

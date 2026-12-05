@@ -41,7 +41,7 @@ class AISEO_Issue_Engine {
     public function run_weekly_pipeline() {
         do_action('aiseo_weekly_pipeline_start');
         $this->detect_striking_distance_keywords();
-        // TODO: deeper audits.
+        $this->run_performance_issue_detection();
         do_action('aiseo_weekly_pipeline_end');
     }
 
@@ -77,9 +77,9 @@ class AISEO_Issue_Engine {
             return array('ok' => false, 'error' => __('Missing GSC property', 'ai-seo-autofix'));
         }
 
-        $gsc_pages = $this->get_top_gsc_pages($property, 8);
+        $gsc_pages = $this->get_top_gsc_pages($property, 40);
         $urls = array_keys($gsc_pages);
-        foreach ($this->get_recent_post_urls(8) as $url) {
+        foreach ($this->get_recent_post_urls(20) as $url) {
             $urls[] = $url;
         }
         $urls[] = home_url('/');
@@ -104,8 +104,11 @@ class AISEO_Issue_Engine {
             $indexing_state = isset($index['indexingState']) ? (string) $index['indexingState'] : '';
             $page_fetch_state = isset($index['pageFetchState']) ? (string) $index['pageFetchState'] : '';
             $robots_state = isset($index['robotsTxtState']) ? (string) $index['robotsTxtState'] : '';
+            $google_canonical = isset($index['googleCanonical']) ? (string) $index['googleCanonical'] : '';
+            $user_canonical = isset($index['userCanonical']) ? (string) $index['userCanonical'] : '';
+            $canonical_conflict = $this->canonicals_conflict($google_canonical, $user_canonical);
 
-            if (!$this->coverage_indicates_problem($coverage, $indexing_state, $page_fetch_state, $robots_state)) {
+            if (!$this->coverage_indicates_problem($coverage, $indexing_state, $page_fetch_state, $robots_state) && !$canonical_conflict) {
                 continue;
             }
 
@@ -124,6 +127,18 @@ class AISEO_Issue_Engine {
             $wp_context = $this->build_wp_context($url);
             $analysis = $this->analyze_signal($property, $signal, $wp_context);
             $analysis = $this->normalize_coverage_analysis($analysis, $coverage, $indexing_state, $page_fetch_state);
+            if ($canonical_conflict) {
+                $current_type = isset($analysis['issue_type']) ? (string) $analysis['issue_type'] : 'OTHER';
+                if (in_array($current_type, array('OTHER', 'GSC_NOT_INDEXED_GENERIC', 'GSC_ALTERNATE_CANONICAL'), true)) {
+                    $analysis['issue_type'] = 'CANONICAL_MISMATCH';
+                    $analysis['severity'] = 3;
+                    if (!isset($analysis['recommended']) || !is_array($analysis['recommended'])) {
+                        $analysis['recommended'] = array();
+                    }
+                    $analysis['recommended']['primary_fix_type'] = 'CANONICAL_OVERRIDE';
+                    $analysis['recommended']['apply_mode'] = 'REQUIRES_APPROVAL';
+                }
+            }
             if (!is_array($analysis) || !isset($analysis['issue_type']) || $analysis['issue_type'] === 'OTHER') {
                 continue;
             }
@@ -172,6 +187,18 @@ class AISEO_Issue_Engine {
             if (isset($wp_context['canonical_current']) && is_string($wp_context['canonical_current']) && $wp_context['canonical_current'] !== '') {
                 $evidence['canonical_current'] = (string) $wp_context['canonical_current'];
             }
+            if ($google_canonical !== '') {
+                $evidence['google_canonical'] = $google_canonical;
+            }
+            if ($user_canonical !== '') {
+                $evidence['user_canonical'] = $user_canonical;
+            }
+            if (isset($index['verdict']) && (string) $index['verdict'] !== '') {
+                $evidence['verdict'] = (string) $index['verdict'];
+            }
+            if (!empty($inspection['raw']['inspectionResult']['richResultsResult']) && is_array($inspection['raw']['inspectionResult']['richResultsResult'])) {
+                $evidence['rich_results'] = $inspection['raw']['inspectionResult']['richResultsResult'];
+            }
             if (isset($analysis['feed_fix_snippet'])) {
                 $evidence['feed_fix_snippet'] = (string) $analysis['feed_fix_snippet'];
             }
@@ -205,26 +232,10 @@ class AISEO_Issue_Engine {
                 if ($path === '') {
                     continue;
                 }
-                $last_status = isset($sitemap['lastSubmitted']) ? (string) $sitemap['lastSubmitted'] : '';
-                $is_pending = strpos(strtolower($last_status), 'pending') !== false;
+                $is_pending = !empty($sitemap['isPending']);
                 $errors = isset($sitemap['errors']) ? (int) $sitemap['errors'] : 0;
-                $last_downloaded = isset($sitemap['lastDownloaded']) ? (string) $sitemap['lastDownloaded'] : '';
-                if ($is_pending) {
-                    $this->db->upsert_open_issue(array(
-                        'snapshot_id' => 0,
-                        'issue_type' => 'SITEMAP_ERROR',
-                        'severity' => 4,
-                        'url' => $path,
-                        'evidence' => array(
-                            'source' => 'gsc_sitemaps',
-                            'sitemap' => $sitemap,
-                            'impact_score' => 70,
-                            'human_explanation' => __('Google sitemap processing pending hai. Sitemap URL aur access check karein.', 'ai-seo-autofix')
-                        ),
-                        'recommended_fix_type' => 'RESUBMIT_SITEMAP',
-                        'status' => 'new'
-                    ));
-                } elseif ($errors > 0 || $last_downloaded === '') {
+                $warnings = isset($sitemap['warnings']) ? (int) $sitemap['warnings'] : 0;
+                if ($errors > 0) {
                     $this->db->upsert_open_issue(array(
                         'snapshot_id' => 0,
                         'issue_type' => 'SITEMAP_FETCH_FAILED',
@@ -234,9 +245,42 @@ class AISEO_Issue_Engine {
                             'source' => 'gsc_sitemaps',
                             'sitemap' => $sitemap,
                             'error_count' => $errors,
-                            'human_explanation' => __('GSC could not fetch the sitemap. Check access and ping the sitemap after fixing.', 'ai-seo-autofix')
+                            'warning_count' => $warnings,
+                            'is_pending' => $is_pending,
+                            'human_explanation' => __('GSC reported sitemap errors. Check that the sitemap returns HTTP 200 and resubmit it after fixing.', 'ai-seo-autofix')
                         ),
                         'recommended_fix_type' => 'PING_SITEMAP',
+                        'status' => 'new'
+                    ));
+                } elseif ($is_pending) {
+                    $this->db->upsert_open_issue(array(
+                        'snapshot_id' => 0,
+                        'issue_type' => 'SITEMAP_PENDING',
+                        'severity' => 2,
+                        'url' => $path,
+                        'evidence' => array(
+                            'source' => 'gsc_sitemaps',
+                            'sitemap' => $sitemap,
+                            'warning_count' => $warnings,
+                            'impact_score' => 20,
+                            'human_explanation' => __('Google is still processing this sitemap. An empty last download is normal until processing finishes.', 'ai-seo-autofix')
+                        ),
+                        'recommended_fix_type' => 'NO_ACTION',
+                        'status' => 'new'
+                    ));
+                } elseif ($warnings > 0) {
+                    $this->db->upsert_open_issue(array(
+                        'snapshot_id' => 0,
+                        'issue_type' => 'SITEMAP_WARNING',
+                        'severity' => 2,
+                        'url' => $path,
+                        'evidence' => array(
+                            'source' => 'gsc_sitemaps',
+                            'sitemap' => $sitemap,
+                            'warning_count' => $warnings,
+                            'human_explanation' => __('Google accepted the sitemap with warnings. Review the sitemap details in Search Console.', 'ai-seo-autofix')
+                        ),
+                        'recommended_fix_type' => 'NO_ACTION',
                         'status' => 'new'
                     ));
                 }
@@ -273,60 +317,13 @@ class AISEO_Issue_Engine {
             return array('ok' => false, 'error' => __('Missing GSC property', 'ai-seo-autofix'));
         }
 
-        $fallback_to_local = false;
-        $fallback_code = 0;
-        $samples = $this->gsc->fetch_crawl_error_samples($property, 'blockedByRobots', 'web');
-        if (empty($samples['ok'])) {
-            $http_code = isset($samples['http_code']) ? (int) $samples['http_code'] : 0;
-            $error_code = isset($samples['error_code']) ? (string) $samples['error_code'] : '';
-            if (in_array($http_code, array(404, 410), true) || $error_code === 'endpoint_unavailable') {
-                $fallback_to_local = true;
-                $fallback_code = $http_code;
-            } else {
-                return array('ok' => false, 'error' => isset($samples['error']) ? $samples['error'] : __('Failed to fetch robots.txt blocked URLs', 'ai-seo-autofix'));
-            }
-        }
-
-        $candidate_urls = array();
-        $source = 'gsc_robots';
-        if ($fallback_to_local) {
-            $source = 'local_robots_scan';
-            $candidate_urls = $this->get_robots_scan_candidates($property, $limit);
-        } else {
-            $items = isset($samples['items']) && is_array($samples['items']) ? $samples['items'] : array();
-            if (empty($items)) {
-                return array('ok' => true, 'checked' => 0, 'issues' => 0);
-            }
-            foreach ($items as $item) {
-                if (count($candidate_urls) >= $limit) {
-                    break;
-                }
-                $blocked_url = '';
-                if (is_array($item)) {
-                    $blocked_url = isset($item['pageUrl']) ? (string) $item['pageUrl'] : (isset($item['url']) ? (string) $item['url'] : '');
-                } elseif (is_object($item)) {
-                    if (method_exists($item, 'getPageUrl')) {
-                        $blocked_url = (string) $item->getPageUrl();
-                    } elseif (isset($item->pageUrl)) {
-                        $blocked_url = (string) $item->pageUrl;
-                    }
-                }
-                $blocked_url = AISEO_Utils::normalize_url($blocked_url);
-                if ($blocked_url !== '') {
-                    $candidate_urls[] = $blocked_url;
-                }
-            }
-        }
+        // urlCrawlErrorsSamples was removed from the Search Console API.
+        $source = 'local_robots_scan';
+        $candidate_urls = $this->get_robots_scan_candidates($property, $limit);
 
         $candidate_urls = array_values(array_unique(array_filter($candidate_urls)));
         if (empty($candidate_urls)) {
-            $result = array('ok' => true, 'checked' => 0, 'issues' => 0);
-            if ($fallback_to_local) {
-                $result['warning'] = $fallback_code > 0
-                    ? sprintf(__('GSC crawl errors endpoint unavailable (HTTP %d). Local robots scan had no URLs to test.', 'ai-seo-autofix'), $fallback_code)
-                    : __('GSC crawl errors endpoint unavailable. Local robots scan had no URLs to test.', 'ai-seo-autofix');
-            }
-            return $result;
+            return array('ok' => true, 'checked' => 0, 'issues' => 0);
         }
 
         $checker = new AISEO_Robots_Checker();
@@ -352,9 +349,7 @@ class AISEO_Issue_Engine {
         $issues = 0;
         $checked = 0;
         $count = 0;
-        $human_explanation = $fallback_to_local
-            ? __('Robots.txt rules match this URL for Googlebot.', 'ai-seo-autofix')
-            : __('GSC reports this URL as blocked by robots.txt. The rule below matches this URL.', 'ai-seo-autofix');
+        $human_explanation = __('Robots.txt rules match this URL for Googlebot.', 'ai-seo-autofix');
 
         foreach ($candidate_urls as $blocked_url) {
             if ($count >= $limit) {
@@ -421,13 +416,7 @@ class AISEO_Issue_Engine {
             }
         }
 
-        $result = array('ok' => true, 'checked' => $checked, 'issues' => $issues);
-        if ($fallback_to_local) {
-            $result['warning'] = $fallback_code > 0
-                ? sprintf(__('GSC crawl errors endpoint unavailable (HTTP %d). Used local URL sample for robots scan.', 'ai-seo-autofix'), $fallback_code)
-                : __('GSC crawl errors endpoint unavailable. Used local URL sample for robots scan.', 'ai-seo-autofix');
-        }
-        return $result;
+        return array('ok' => true, 'checked' => $checked, 'issues' => $issues);
     }
 
     public function run_404_redirect_suggestions($limit = 20) {
@@ -795,8 +784,10 @@ class AISEO_Issue_Engine {
             return array('ok' => true, 'checked' => 0, 'issues' => 0);
         }
 
-        $prev_start = gmdate('Y-m-d', strtotime('-' . ($days * 2) . ' days'));
-        $prev_end = gmdate('Y-m-d', strtotime('-' . ($days + 1) . ' days'));
+        $window = AISEO_GSC_Client::reporting_window($days);
+        $previous_window = AISEO_GSC_Client::previous_window($days);
+        $prev_start = $previous_window['startDate'];
+        $prev_end = $previous_window['endDate'];
         $previous = $this->gsc->get_performance_data($days, array(
             'startDate' => $prev_start,
             'endDate' => $prev_end,
@@ -823,11 +814,8 @@ class AISEO_Issue_Engine {
             }
         }
 
-        $striking = array();
         $decay = array();
         $min_impressions = 100;
-        $min_position = 10.0;
-        $max_position = 20.0;
 
         foreach ($recent['rows'] as $row) {
             if (!isset($row['keys'][0], $row['keys'][1])) {
@@ -839,7 +827,7 @@ class AISEO_Issue_Engine {
             if ($query_key === '' || $url === '') {
                 continue;
             }
-            $post_id = (int) url_to_postid($url);
+            $post_id = (int) AISEO_Utils::url_to_post_id($url);
             if ($post_id <= 0) {
                 continue;
             }
@@ -851,25 +839,6 @@ class AISEO_Issue_Engine {
                 $ctr = $clicks / $impressions;
             }
             $position = isset($row['position']) ? (float) $row['position'] : 0.0;
-
-            if ($position > $min_position && $position <= $max_position && $impressions >= $min_impressions) {
-                $candidate = array(
-                    'query' => $query,
-                    'post_id' => $post_id,
-                    'clicks' => $clicks,
-                    'impressions' => $impressions,
-                    'ctr' => $ctr,
-                    'position' => $position
-                );
-                if (!isset($striking[$url])) {
-                    $striking[$url] = $candidate;
-                } else {
-                    $current = $striking[$url];
-                    if ($candidate['impressions'] > $current['impressions'] || ($candidate['impressions'] === $current['impressions'] && $candidate['position'] < $current['position'])) {
-                        $striking[$url] = $candidate;
-                    }
-                }
-            }
 
             $prev_key = $query_key . '|' . $url;
             if (isset($prev_map[$prev_key])) {
@@ -903,34 +872,9 @@ class AISEO_Issue_Engine {
         }
 
         $issues = 0;
-        foreach ($striking as $url => $candidate) {
-            $severity = $candidate['impressions'] >= 1000 ? 4 : 3;
-            $impact_score = $this->estimate_impact_score($severity, 'STRIKING_DISTANCE', $url, $candidate['clicks'], $candidate['impressions']);
-            $issue_id = (int) $this->db->upsert_open_issue(array(
-                'snapshot_id' => 0,
-                'issue_type' => 'STRIKING_DISTANCE',
-                'severity' => $severity,
-                'url' => $url,
-                'evidence' => array(
-                    'source' => 'gsc_search_analytics',
-                    'query' => $candidate['query'],
-                    'post_id' => $candidate['post_id'],
-                    'clicks_28d' => $candidate['clicks'],
-                    'impressions_28d' => $candidate['impressions'],
-                    'ctr' => $candidate['ctr'],
-                    'avg_position' => $candidate['position'],
-                    'window_start' => gmdate('Y-m-d', strtotime('-' . $days . ' days')),
-                    'window_end' => gmdate('Y-m-d'),
-                    'impact_score' => $impact_score,
-                    'human_explanation' => __('Query is in striking distance (positions 11-20) with strong impressions. Optimize title/meta and add a short expert tip or FAQ.', 'ai-seo-autofix')
-                ),
-                'recommended_fix_type' => 'CONTENT_EXPANSION',
-                'status' => 'new'
-            ));
-            if ($issue_id > 0) {
-                $issues += 1;
-            }
-        }
+        $window_start = isset($recent['startDate']) ? (string) $recent['startDate'] : $window['startDate'];
+        $window_end = isset($recent['endDate']) ? (string) $recent['endDate'] : $window['endDate'];
+        $metrics_caution = !empty($recent['metricsCaution']) || AISEO_GSC_Client::metrics_need_caution($window_start, $window_end);
 
         foreach ($decay as $url => $candidate) {
             $severity = $candidate['prev_impressions'] >= 1000 ? 4 : 3;
@@ -954,10 +898,11 @@ class AISEO_Issue_Engine {
                     'prev_position' => $candidate['prev_position'],
                     'drop_pct' => $candidate['drop_pct'],
                     'pos_delta' => $candidate['pos_delta'],
-                    'window_start' => gmdate('Y-m-d', strtotime('-' . $days . ' days')),
-                    'window_end' => gmdate('Y-m-d'),
+                    'window_start' => $window_start,
+                    'window_end' => $window_end,
                     'prev_window_start' => $prev_start,
                     'prev_window_end' => $prev_end,
+                    'metrics_caution' => $metrics_caution,
                     'impact_score' => $impact_score,
                     'human_explanation' => __('Traffic and rankings dropped versus previous period. Refresh content and add new sections to recover.', 'ai-seo-autofix')
                 ),
@@ -1005,7 +950,6 @@ class AISEO_Issue_Engine {
         }
 
         $per_post = array();
-        $candidates = array();
 
         foreach ($items as $item) {
             $query = isset($item['query']) ? (string) $item['query'] : '';
@@ -1014,7 +958,7 @@ class AISEO_Issue_Engine {
                 continue;
             }
 
-            $post_id = (int) url_to_postid($url);
+            $post_id = (int) AISEO_Utils::url_to_post_id($url);
             if ($post_id <= 0) {
                 continue;
             }
@@ -1040,17 +984,6 @@ class AISEO_Issue_Engine {
             if (count($per_post[$post_id]) < 20) {
                 $per_post[$post_id][] = $row;
             }
-
-            if ($position > 10.0 && $position <= 20.0 && $impressions >= $min_impressions) {
-                if (!isset($candidates[$url])) {
-                    $candidates[$url] = $row;
-                } else {
-                    $existing = $candidates[$url];
-                    if ($impressions > $existing['impressions'] || ($impressions === $existing['impressions'] && $position < $existing['position'])) {
-                        $candidates[$url] = $row;
-                    }
-                }
-            }
         }
 
         foreach ($per_post as $post_id => $rows) {
@@ -1073,33 +1006,6 @@ class AISEO_Issue_Engine {
         $opp_result = $this->detect_content_opportunities($raw_rows);
         if (!empty($opp_result['issues'])) {
             $issues += (int) $opp_result['issues'];
-        }
-        foreach ($candidates as $url => $row) {
-            $severity = $row['impressions'] >= 1000 ? 4 : 3;
-            $impact_score = $this->estimate_impact_score($severity, 'STRIKING_DISTANCE_OPTIMIZATION', $url, $row['clicks'], $row['impressions']);
-
-            $issue_id = (int) $this->db->upsert_open_issue(array(
-                'snapshot_id' => 0,
-                'issue_type' => 'STRIKING_DISTANCE_OPTIMIZATION',
-                'severity' => $severity,
-                'url' => $url,
-                'evidence' => array(
-                    'source' => 'gsc_search_analytics',
-                    'query' => $row['query'],
-                    'post_id' => $row['post_id'],
-                    'clicks_28d' => $row['clicks'],
-                    'impressions_28d' => $row['impressions'],
-                    'ctr' => $row['ctr'],
-                    'avg_position' => $row['position'],
-                    'impact_score' => $impact_score,
-                    'human_explanation' => __('Query is ranking on page 2 with strong impressions. Update title and add the keyword in the first H2 to push to page 1.', 'ai-seo-autofix')
-                ),
-                'recommended_fix_type' => 'CONTENT_EXPANSION',
-                'status' => 'new'
-            ));
-            if ($issue_id > 0) {
-                $issues += 1;
-            }
         }
 
         return array('ok' => true, 'checked' => count($items), 'issues' => $issues);
@@ -1135,7 +1041,7 @@ class AISEO_Issue_Engine {
                 continue;
             }
 
-            $post_id = (int) url_to_postid($url);
+            $post_id = (int) AISEO_Utils::url_to_post_id($url);
             if ($post_id <= 0) {
                 continue;
             }
@@ -1362,35 +1268,7 @@ class AISEO_Issue_Engine {
                 $found_types['MISSING_CONTENT_GAP'] = true;
             }
 
-            if ($found && $position >= 11 && $position <= 30 && !isset($found_types['STRIKING_DISTANCE'])) {
-                $issues[] = array(
-                    'type' => 'STRIKING_DISTANCE',
-                    'keyword' => $keyword,
-                    'impressions' => $impressions,
-                    'clicks' => $clicks,
-                    'ctr' => $ctr,
-                    'current_pos' => $position,
-                    'url' => $url,
-                    'recommendation' => sprintf(__('Keyword "%s" is close to page 1. Strengthen on-page usage (H2 + first 100 words).', 'ai-seo-autofix'), $keyword)
-                );
-                $found_types['STRIKING_DISTANCE'] = true;
-            }
-
-            if ($found && $impressions > 200 && $ctr > 0 && $ctr < 0.01 && !isset($found_types['CTR_OPTIMIZATION_NEEDED'])) {
-                $issues[] = array(
-                    'type' => 'CTR_OPTIMIZATION_NEEDED',
-                    'keyword' => $keyword,
-                    'impressions' => $impressions,
-                    'clicks' => $clicks,
-                    'ctr' => $ctr,
-                    'current_pos' => $position,
-                    'url' => $url,
-                    'recommendation' => sprintf(__('High impressions but low CTR for "%s". Improve title/meta to boost clicks.', 'ai-seo-autofix'), $keyword)
-                );
-                $found_types['CTR_OPTIMIZATION_NEEDED'] = true;
-            }
-
-            if (count($found_types) >= 3) {
+            if (count($found_types) >= 1) {
                 break;
             }
         }
@@ -1421,7 +1299,7 @@ class AISEO_Issue_Engine {
             }
             $impressions = isset($row['impressions']) ? (float) $row['impressions'] : 0.0;
             $position = isset($row['position']) ? (float) $row['position'] : 0.0;
-            if ($impressions <= 0 || $position <= 0 || $position > 20) {
+            if ($impressions <= 0 || $position <= 0 || $position > 10) {
                 continue;
             }
             $ctr = isset($row['ctr']) ? (float) $row['ctr'] : 0.0;
@@ -1452,7 +1330,7 @@ class AISEO_Issue_Engine {
 
             $impressions = isset($row['impressions']) ? (float) $row['impressions'] : 0.0;
             $position = isset($row['position']) ? (float) $row['position'] : 0.0;
-            if ($impressions <= 50 || $position <= 0 || $position > 20) {
+            if ($impressions <= 50 || $position <= 0 || $position > 10) {
                 continue;
             }
 
@@ -1462,8 +1340,9 @@ class AISEO_Issue_Engine {
                 $ctr = $clicks / $impressions;
             }
 
-            $low_ctr = $ctr > 0 && $ctr < 0.015;
-            if (!$low_ctr && $avg_ctr > 0 && $ctr > 0 && $ctr < ($avg_ctr * 0.6)) {
+            $expected = $this->expected_ctr_for_position($position);
+            $low_ctr = $ctr > 0 && $ctr < ($expected * 0.5);
+            if (!$low_ctr && $avg_ctr > 0 && $ctr > 0 && $position <= 10 && $ctr < ($avg_ctr * 0.6) && $ctr < $expected) {
                 $low_ctr = true;
             }
             if (!$low_ctr) {
@@ -1797,19 +1676,21 @@ class AISEO_Issue_Engine {
             return $cached;
         }
 
+        $window = AISEO_GSC_Client::reporting_window($days);
+        $previous_window = AISEO_GSC_Client::previous_window($days);
         $current = $this->gsc->fetch_search_analytics($property, array(
-            'startDate' => gmdate('Y-m-d', strtotime('-' . $days . ' days')),
-            'endDate' => gmdate('Y-m-d'),
-            'dimensions' => array('page'),
-            'rowLimit' => 1000,
-            'searchType' => 'web'
+            'startDate' => $window['startDate'],
+            'endDate' => $window['endDate'],
+            'dimensions' => array(),
+            'rowLimit' => 1,
+            'type' => 'web'
         ));
         $previous = $this->gsc->fetch_search_analytics($property, array(
-            'startDate' => gmdate('Y-m-d', strtotime('-' . ($days * 2) . ' days')),
-            'endDate' => gmdate('Y-m-d', strtotime('-' . ($days + 1) . ' days')),
-            'dimensions' => array('page'),
-            'rowLimit' => 1000,
-            'searchType' => 'web'
+            'startDate' => $previous_window['startDate'],
+            'endDate' => $previous_window['endDate'],
+            'dimensions' => array(),
+            'rowLimit' => 1,
+            'type' => 'web'
         ));
 
         $sum_current = $this->sum_ctr_rows($current);
@@ -1825,7 +1706,13 @@ class AISEO_Issue_Engine {
             'ctr_previous' => $ctr_previous,
             'delta_pp' => $delta_pp,
             'current' => $sum_current,
-            'previous' => $sum_previous
+            'previous' => $sum_previous,
+            'window_start' => $window['startDate'],
+            'window_end' => $window['endDate'],
+            'prev_window_start' => $previous_window['startDate'],
+            'prev_window_end' => $previous_window['endDate'],
+            'totals_complete' => true,
+            'metrics_caution' => AISEO_GSC_Client::metrics_need_caution($previous_window['startDate'], $window['endDate'])
         );
         set_transient($cache_key, $payload, 6 * HOUR_IN_SECONDS);
         return $payload;
@@ -2897,11 +2784,13 @@ class AISEO_Issue_Engine {
             return array();
         }
 
+        $window = AISEO_GSC_Client::reporting_window(28);
         $result = $this->gsc->fetch_search_analytics($property, array(
-            'startDate' => gmdate('Y-m-d', strtotime('-28 days')),
-            'endDate' => gmdate('Y-m-d'),
+            'startDate' => $window['startDate'],
+            'endDate' => $window['endDate'],
             'dimensions' => array('page'),
-            'rowLimit' => $limit
+            'rowLimit' => $limit,
+            'type' => 'web'
         ));
         if (empty($result['ok']) || empty($result['rows']) || !is_array($result['rows'])) {
             return array();
@@ -3208,6 +3097,65 @@ class AISEO_Issue_Engine {
         return $coverage_l !== '';
     }
 
+    private function canonicals_conflict($google_canonical, $user_canonical) {
+        $google_canonical = $this->normalize_comparable_url($google_canonical);
+        $user_canonical = $this->normalize_comparable_url($user_canonical);
+        if ($google_canonical === '' || $user_canonical === '') {
+            return false;
+        }
+        return $google_canonical !== $user_canonical;
+    }
+
+    private function normalize_comparable_url($url) {
+        $url = strtolower(trim((string) $url));
+        if ($url === '') {
+            return '';
+        }
+        $parts = wp_parse_url($url);
+        if (!is_array($parts) || empty($parts['host'])) {
+            return untrailingslashit($url);
+        }
+        $host = $parts['host'];
+        if (strpos($host, 'www.') === 0) {
+            $host = substr($host, 4);
+        }
+        $path = isset($parts['path']) ? untrailingslashit($parts['path']) : '';
+        $query = isset($parts['query']) && $parts['query'] !== '' ? '?' . $parts['query'] : '';
+        return 'https://' . $host . $path . $query;
+    }
+
+    private function expected_ctr_for_position($position) {
+        $position = (float) $position;
+        if ($position <= 1) {
+            return 0.28;
+        }
+        if ($position <= 2) {
+            return 0.15;
+        }
+        if ($position <= 3) {
+            return 0.11;
+        }
+        if ($position <= 4) {
+            return 0.08;
+        }
+        if ($position <= 5) {
+            return 0.06;
+        }
+        if ($position <= 6) {
+            return 0.045;
+        }
+        if ($position <= 7) {
+            return 0.035;
+        }
+        if ($position <= 8) {
+            return 0.028;
+        }
+        if ($position <= 10) {
+            return 0.02;
+        }
+        return 0.01;
+    }
+
     private function map_coverage_to_subtype($coverage) {
         $coverage = strtolower((string) $coverage);
         if (strpos($coverage, '404') !== false || strpos($coverage, 'not found') !== false || strpos($coverage, 'error') !== false) {
@@ -3393,7 +3341,7 @@ class AISEO_Issue_Engine {
 
     private function build_wp_context($url) {
         $url = AISEO_Utils::normalize_url((string) $url);
-        $post_id = url_to_postid($url);
+        $post_id = AISEO_Utils::url_to_post_id($url);
         $exists = $post_id > 0;
         $context = array(
             'url' => $url,
@@ -4744,7 +4692,7 @@ class AISEO_Issue_Engine {
         }
         $url = isset($issue['url']) ? (string) $issue['url'] : '';
         if ($url !== '') {
-            $post_id = (int) url_to_postid($url);
+            $post_id = (int) AISEO_Utils::url_to_post_id($url);
             if ($post_id > 0) {
                 return $post_id;
             }

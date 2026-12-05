@@ -33,6 +33,68 @@ class AISEO_Utils {
         return $url;
     }
 
+    /**
+     * Resolve a public URL to a post ID.
+     * url_to_postid() misses trailing-slash, scheme, and some pretty-permalink variants.
+     */
+    public static function url_to_post_id($url) {
+        $url = self::normalize_url($url);
+        if ($url === '') {
+            return 0;
+        }
+
+        $candidates = array($url, untrailingslashit($url), trailingslashit($url));
+        if (strpos($url, 'http://') === 0) {
+            $candidates[] = 'https://' . substr($url, 7);
+        } elseif (strpos($url, 'https://') === 0) {
+            $candidates[] = 'http://' . substr($url, 8);
+        }
+
+        $candidates = array_values(array_unique(array_filter($candidates)));
+        foreach ($candidates as $candidate) {
+            $post_id = (int) url_to_postid($candidate);
+            if ($post_id > 0) {
+                return $post_id;
+            }
+        }
+
+        $path = wp_parse_url($url, PHP_URL_PATH);
+        $path = is_string($path) ? trim($path, '/') : '';
+        if ($path === '') {
+            $front_id = (int) get_option('page_on_front');
+            return $front_id > 0 ? $front_id : 0;
+        }
+
+        $types = array('post', 'page');
+        if (post_type_exists('product')) {
+            $types[] = 'product';
+        }
+
+        $page = get_page_by_path($path, OBJECT, $types);
+        if ($page && isset($page->ID)) {
+            return (int) $page->ID;
+        }
+
+        $parts = explode('/', $path);
+        $slug = (string) end($parts);
+        if ($slug === '') {
+            return 0;
+        }
+
+        $posts = get_posts(array(
+            'name' => $slug,
+            'post_type' => $types,
+            'post_status' => 'publish',
+            'numberposts' => 1,
+            'fields' => 'ids'
+        ));
+        if (!empty($posts)) {
+            return (int) $posts[0];
+        }
+
+        return 0;
+    }
+
     public static function json_encode($data) {
         return wp_json_encode($data, JSON_UNESCAPED_SLASHES);
     }

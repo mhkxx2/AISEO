@@ -112,6 +112,9 @@ The daily pipeline currently runs:
 The weekly pipeline currently runs:
 
 - Striking-distance and growth opportunity detection from GSC performance data
+- Content-decay detection against the previous equal-length period
+
+Search Analytics windows end three days before today, because Search Console performance data is not final for the most recent days. Sitemap status uses the API `isPending`, `errors`, and `warnings` fields. A sitemap that has not been downloaded yet is not treated as a fetch failure.
 
 ## Requirements
 

@@ -12,6 +12,52 @@ class AISEO_GSC_Client {
     const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
     const API_BASE = 'https://www.googleapis.com/webmasters/v3';
     const URL_INSPECTION_ENDPOINT = 'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect';
+    const DATA_LAG_DAYS = 3;
+    const METRICS_CAUTION_START = '2025-05-13';
+    const METRICS_CAUTION_END = '2026-04-27';
+
+    /**
+     * Search Analytics is final only after a 2-3 day lag.
+     * Returns an inclusive window of $days that ends DATA_LAG_DAYS ago.
+     */
+    public static function reporting_window($days) {
+        $days = (int) $days;
+        if ($days < 1) {
+            $days = 28;
+        }
+        if ($days > 480) {
+            $days = 480;
+        }
+        $end = gmdate('Y-m-d', strtotime('-' . self::DATA_LAG_DAYS . ' days'));
+        $start = gmdate('Y-m-d', strtotime($end . ' -' . ($days - 1) . ' days'));
+        return array(
+            'startDate' => $start,
+            'endDate' => $end,
+            'days' => $days,
+            'lagDays' => self::DATA_LAG_DAYS
+        );
+    }
+
+    public static function previous_window($days) {
+        $current = self::reporting_window($days);
+        $days = (int) $current['days'];
+        $prev_end = gmdate('Y-m-d', strtotime($current['startDate'] . ' -1 day'));
+        $prev_start = gmdate('Y-m-d', strtotime($prev_end . ' -' . ($days - 1) . ' days'));
+        return array(
+            'startDate' => $prev_start,
+            'endDate' => $prev_end,
+            'days' => $days
+        );
+    }
+
+    public static function metrics_need_caution($start_date, $end_date) {
+        $start_date = (string) $start_date;
+        $end_date = (string) $end_date;
+        if ($start_date === '' || $end_date === '') {
+            return false;
+        }
+        return $start_date <= self::METRICS_CAUTION_END && $end_date >= self::METRICS_CAUTION_START;
+    }
 
     public function __construct($auth) {
         $this->auth = $auth;
@@ -53,15 +99,16 @@ class AISEO_GSC_Client {
             return array('ok' => false, 'error' => __('Missing property', 'ai-seo-autofix'));
         }
 
+        $window = self::reporting_window(28);
         $defaults = array(
-            'startDate' => gmdate('Y-m-d', strtotime('-28 days')),
-            'endDate' => gmdate('Y-m-d'),
+            'startDate' => $window['startDate'],
+            'endDate' => $window['endDate'],
             'dimensions' => array('query'),
             'rowLimit' => 1000,
             'startRow' => 0,
-            'searchType' => 'web'
+            'type' => 'web'
         );
-        $payload = wp_parse_args(is_array($args) ? $args : array(), $defaults);
+        $payload = self::normalize_analytics_payload(wp_parse_args(is_array($args) ? $args : array(), $defaults));
 
         $resp = $this->api_post('/sites/' . rawurlencode($property) . '/searchAnalytics/query', $payload);
         if (!$resp['ok']) {
@@ -72,28 +119,13 @@ class AISEO_GSC_Client {
     }
 
     public function fetch_crawl_error_samples($property, $category = 'blockedByRobots', $platform = 'web') {
-        $property = (string) $property;
-        if ($property === '') {
-            return array('ok' => false, 'error' => __('Missing property', 'ai-seo-autofix'));
-        }
-
-        $category = $category !== '' ? (string) $category : 'blockedByRobots';
-        $platform = $platform !== '' ? (string) $platform : 'web';
-        $path = '/sites/' . rawurlencode($property) . '/urlCrawlErrorsSamples/' . rawurlencode($category) . '?platform=' . rawurlencode($platform);
-
-        $resp = $this->api_get($path);
-        if (!$resp['ok']) {
-            if (isset($resp['http_code']) && in_array((int) $resp['http_code'], array(404, 410), true)) {
-                $resp['error_code'] = 'endpoint_unavailable';
-            }
-            return $resp;
-        }
-
-        $items = isset($resp['data']['urlCrawlErrorSample']) && is_array($resp['data']['urlCrawlErrorSample'])
-            ? $resp['data']['urlCrawlErrorSample']
-            : array();
-
-        return array('ok' => true, 'items' => $items);
+        unset($property, $category, $platform);
+        return array(
+            'ok' => false,
+            'error' => __('The Search Console crawl error samples endpoint is no longer available.', 'ai-seo-autofix'),
+            'error_code' => 'endpoint_unavailable',
+            'http_code' => 410
+        );
     }
 
     public function get_primary_property() {
@@ -119,31 +151,58 @@ class AISEO_GSC_Client {
             $days = 180;
         }
 
-        $end_date = gmdate('Y-m-d');
-        $start_date = gmdate('Y-m-d', strtotime('-' . $days . ' days'));
-
+        $window = self::reporting_window($days);
         $defaults = array(
-            'startDate' => $start_date,
-            'endDate' => $end_date,
+            'startDate' => $window['startDate'],
+            'endDate' => $window['endDate'],
             'dimensions' => array('query', 'page'),
             'rowLimit' => 1000,
             'startRow' => 0,
-            'searchType' => 'web'
+            'type' => 'web'
         );
 
-        $payload = wp_parse_args(is_array($args) ? $args : array(), $defaults);
-        $resp = $this->fetch_search_analytics($property_url, $payload);
-        if (empty($resp['ok'])) {
-            $code = isset($resp['http_code']) ? (int) $resp['http_code'] : 0;
-            if ($code === 403) {
-                $resp['error'] = __('GSC access denied or insufficient permissions (HTTP 403).', 'ai-seo-autofix');
-            } elseif ($code === 429) {
-                $resp['error'] = __('GSC rate limited (HTTP 429). Please retry later.', 'ai-seo-autofix');
-            }
-            return $resp;
+        $payload = self::normalize_analytics_payload(wp_parse_args(is_array($args) ? $args : array(), $defaults));
+        $page_size = isset($payload['rowLimit']) ? (int) $payload['rowLimit'] : 1000;
+        if ($page_size < 1) {
+            $page_size = 1000;
         }
+        if ($page_size > 25000) {
+            $page_size = 25000;
+        }
+        $explicit_offset = is_array($args) && isset($args['startRow']) && (int) $args['startRow'] > 0;
+        $max_rows = $explicit_offset ? $page_size : 5000;
 
-        $rows = isset($resp['rows']) && is_array($resp['rows']) ? $resp['rows'] : array();
+        $rows = array();
+        $start_row = isset($payload['startRow']) ? (int) $payload['startRow'] : 0;
+        do {
+            $page_payload = $payload;
+            $page_payload['rowLimit'] = min($page_size, $max_rows - count($rows));
+            $page_payload['startRow'] = $start_row;
+            $resp = $this->fetch_search_analytics($property_url, $page_payload);
+            if (empty($resp['ok'])) {
+                $code = isset($resp['http_code']) ? (int) $resp['http_code'] : 0;
+                if ($code === 403) {
+                    $resp['error'] = __('GSC access denied or insufficient permissions (HTTP 403).', 'ai-seo-autofix');
+                } elseif ($code === 429) {
+                    $resp['error'] = __('GSC rate limited (HTTP 429). Please retry later.', 'ai-seo-autofix');
+                }
+                if (empty($rows)) {
+                    return $resp;
+                }
+                break;
+            }
+            $page_rows = isset($resp['rows']) && is_array($resp['rows']) ? $resp['rows'] : array();
+            if (empty($page_rows)) {
+                break;
+            }
+            $rows = array_merge($rows, $page_rows);
+            $fetched = count($page_rows);
+            $start_row += $fetched;
+            if ($explicit_offset || $fetched < $page_payload['rowLimit']) {
+                break;
+            }
+        } while (count($rows) < $max_rows);
+
         $items = array();
         foreach ($rows as $row) {
             if (!is_array($row) || empty($row['keys'][0]) || empty($row['keys'][1])) {
@@ -164,8 +223,21 @@ class AISEO_GSC_Client {
             'rows' => $rows,
             'items' => $items,
             'startDate' => $payload['startDate'],
-            'endDate' => $payload['endDate']
+            'endDate' => $payload['endDate'],
+            'metricsCaution' => self::metrics_need_caution($payload['startDate'], $payload['endDate'])
         );
+    }
+
+    private static function normalize_analytics_payload($payload) {
+        $payload = is_array($payload) ? $payload : array();
+        if (isset($payload['searchType']) && !isset($payload['type'])) {
+            $payload['type'] = $payload['searchType'];
+        }
+        unset($payload['searchType']);
+        if (isset($payload['dimensions']) && is_array($payload['dimensions']) && empty($payload['dimensions'])) {
+            unset($payload['dimensions']);
+        }
+        return $payload;
     }
 
     public function inspect_url($property, $url, $language = 'en-US') {

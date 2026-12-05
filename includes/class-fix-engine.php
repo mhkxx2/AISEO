@@ -120,7 +120,7 @@ class AISEO_Fix_Engine {
         }
 
         if ($canonical === '' && is_array($issue) && !empty($issue['url'])) {
-            $post_id = url_to_postid((string) $issue['url']);
+            $post_id = AISEO_Utils::url_to_post_id((string) $issue['url']);
             if ($post_id > 0) {
                 if (class_exists('AISEO_Yoast_Integration')) {
                     $override = AISEO_Yoast_Integration::get_yoast_meta_value($post_id, 'canonical');
@@ -561,7 +561,7 @@ class AISEO_Fix_Engine {
         $post_id = isset($action['post_id']) ? (int) $action['post_id'] : 0;
         $url = isset($action['target_url']) ? $action['target_url'] : (isset($action['source_url']) ? $action['source_url'] : '');
         if (!$post_id && $url) {
-            $post_id = url_to_postid($url);
+            $post_id = AISEO_Utils::url_to_post_id($url);
         }
         if (!$post_id) {
             return array('ok' => false, 'error' => __('Missing post_id and could not resolve URL', 'ai-seo-autofix'));
@@ -976,7 +976,7 @@ class AISEO_Fix_Engine {
         }
         $url = isset($action['target_url']) ? (string) $action['target_url'] : (isset($action['source_url']) ? (string) $action['source_url'] : '');
         if ($url !== '') {
-            $post_id = (int) url_to_postid($url);
+            $post_id = (int) AISEO_Utils::url_to_post_id($url);
         }
         return $post_id;
     }
@@ -1025,7 +1025,7 @@ class AISEO_Fix_Engine {
                 'fix_type' => 'NOINDEX_TO_INDEX',
                 'action' => array(
                     'target_url' => $url,
-                    'post_id' => (int) url_to_postid($url)
+                    'post_id' => (int) AISEO_Utils::url_to_post_id($url)
                 )
             );
         }
