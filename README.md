@@ -6,6 +6,8 @@ WordPress plugin that finds Google Search Console problems and applies safe SEO 
 
 **Author:** [Mudassar Hussain](https://mudassar.net/) · **Repository:** [github.com/mhkxx2/AISEO](https://github.com/mhkxx2/AISEO)
 
+The premium plan is in [PREMIUM.md](PREMIUM.md). The first release step is the WordPress.org listing. License checks come after that. The WordPress.org readme is [readme.txt](readme.txt).
+
 ## What it does
 
 AI SEO AutoFix reads a WordPress site the way Search Console sees it. It records indexing, sitemap, metadata, schema, and content problems, then stores a fix that can be approved, applied, and rolled back.
