@@ -5,7 +5,7 @@ Tags: seo, search console, yoast, schema, redirects
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.1.32
+Stable tag: 0.1.33
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -61,6 +61,9 @@ They go through `https://auth.mudassar.net` after you enable external API calls.
 
 == Changelog ==
 
+= 0.1.33 =
+* Cart, checkout, account, and wishlist pages stay noindex. Queued index fixes for those URLs are rejected.
+
 = 0.1.32 =
 * The AI test result is escaped before it is printed.
 
@@ -77,6 +80,9 @@ They go through `https://auth.mudassar.net` after you enable external API calls.
 * WooCommerce products, shop pages, and categories get product copy. Blog posts stay articles.
 
 == Upgrade Notice ==
+
+= 0.1.33 =
+Utility store pages are no longer offered for indexing.
 
 = 0.1.32 =
 Escapes the AI test result in settings.

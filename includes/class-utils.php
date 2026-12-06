@@ -140,6 +140,39 @@ class AISEO_Utils {
         return in_array((string) $surface, array('product', 'store', 'collection'), true);
     }
 
+    /**
+     * Cart, checkout, account, and wishlist pages should stay out of the index.
+     */
+    public static function should_stay_noindex($post_id = 0, $url = '') {
+        $post_id = (int) $post_id;
+        $url = (string) $url;
+        $ids = self::utility_page_ids();
+        if ($post_id > 0 && in_array($post_id, $ids, true)) {
+            return true;
+        }
+        if ($url !== '' && $post_id <= 0) {
+            $resolved = (int) self::url_to_post_id($url);
+            if ($resolved > 0 && in_array($resolved, $ids, true)) {
+                return true;
+            }
+        }
+        $path = wp_parse_url($url, PHP_URL_PATH);
+        $path = is_string($path) ? strtolower(trim($path, '/')) : '';
+        if ($path === '') {
+            return false;
+        }
+        foreach (self::utility_path_slugs() as $slug) {
+            $slug = strtolower(trim((string) $slug, '/'));
+            if ($slug === '') {
+                continue;
+            }
+            if ($path === $slug || strpos($path, $slug . '/') === 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static function is_blog_copy($text) {
         $text = strtolower(trim(wp_strip_all_tags((string) $text)));
         if ($text === '') {
@@ -223,6 +256,37 @@ class AISEO_Utils {
             }
         }
         return false;
+    }
+
+    private static function utility_page_ids() {
+        $ids = array();
+        if (function_exists('wc_get_page_id')) {
+            foreach (array('cart', 'checkout', 'myaccount') as $key) {
+                $id = (int) wc_get_page_id($key);
+                if ($id > 0) {
+                    $ids[] = $id;
+                }
+            }
+        }
+        foreach (array('yith_wcwl_wishlist_page_id', 'tinvwl-page') as $option) {
+            $id = (int) get_option($option);
+            if ($id > 0) {
+                $ids[] = $id;
+            }
+        }
+        return array_values(array_unique($ids));
+    }
+
+    private static function utility_path_slugs() {
+        $slugs = array('cart', 'checkout', 'my-account', 'myaccount', 'wishlist');
+        foreach (self::utility_page_ids() as $id) {
+            $permalink = get_permalink($id);
+            $path = is_string($permalink) ? wp_parse_url($permalink, PHP_URL_PATH) : '';
+            if (is_string($path) && trim($path, '/') !== '') {
+                $slugs[] = trim($path, '/');
+            }
+        }
+        return array_values(array_unique($slugs));
     }
 
     public static function remote_status($url) {

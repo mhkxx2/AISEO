@@ -570,6 +570,10 @@ class AISEO_Fix_Engine {
 
         $prev = get_post_meta($post_id, '_yoast_wpseo_meta-robots-noindex', true);
 
+        if ($mode === 'index' && AISEO_Utils::should_stay_noindex($post_id, $url)) {
+            return array('ok' => false, 'error' => __('Cart, checkout, account, and wishlist pages stay noindex.', 'ai-seo-autofix'));
+        }
+
         if ($mode === 'index') {
             delete_post_meta($post_id, '_yoast_wpseo_meta-robots-noindex');
         } else {
@@ -1062,6 +1066,9 @@ class AISEO_Fix_Engine {
         }
 
         if ($issue_type === 'ACCIDENTAL_NOINDEX') {
+            if (AISEO_Utils::should_stay_noindex(0, $url)) {
+                return array();
+            }
             return array(
                 'fix_type' => 'NOINDEX_TO_INDEX',
                 'action' => array(

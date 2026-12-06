@@ -6,6 +6,7 @@ if (!defined('ABSPATH')) {
 class AISEO_DB {
     private $wpdb;
     private $prefix;
+    private $retired_utility_noindex = false;
 
     public function __construct() {
         global $wpdb;
@@ -185,7 +186,77 @@ class AISEO_DB {
         ));
     }
 
+    public function retire_utility_noindex_fixes() {
+        if ($this->retired_utility_noindex) {
+            return;
+        }
+        $this->retired_utility_noindex = true;
+
+        $issues = $this->table('aiseo_issues');
+        $fixes = $this->table('aiseo_fixes');
+        $note = __('Cart, checkout, account, and wishlist pages stay noindex.', 'ai-seo-autofix');
+
+        $issue_rows = $this->wpdb->get_results($this->wpdb->prepare(
+            "SELECT id, url FROM %i WHERE issue_type = %s AND status IN ('new','open','pending') ORDER BY id DESC LIMIT %d",
+            $issues,
+            'ACCIDENTAL_NOINDEX',
+            200
+        ));
+        if (is_array($issue_rows)) {
+            foreach ($issue_rows as $row) {
+                $url = isset($row->url) ? (string) $row->url : '';
+                if (!AISEO_Utils::should_stay_noindex(0, $url)) {
+                    continue;
+                }
+                $this->update_issue((int) $row->id, array(
+                    'status' => 'ignored',
+                    'recommended_fix_type' => 'NO_ACTION'
+                ));
+            }
+        }
+
+        $fix_rows = $this->wpdb->get_results($this->wpdb->prepare(
+            "SELECT f.id, f.issue_id, f.action_json, i.url
+            FROM %i f
+            LEFT JOIN %i i ON i.id = f.issue_id
+            WHERE f.fix_type = %s AND f.status IN (%s, %s)
+            ORDER BY f.id DESC LIMIT %d",
+            $fixes,
+            $issues,
+            'NOINDEX_TO_INDEX',
+            'pending',
+            'approved',
+            200
+        ));
+        if (!is_array($fix_rows)) {
+            return;
+        }
+        foreach ($fix_rows as $row) {
+            $url = isset($row->url) ? (string) $row->url : '';
+            if ($url === '' && !empty($row->action_json)) {
+                $action = AISEO_Utils::json_decode((string) $row->action_json);
+                if (!empty($action['target_url'])) {
+                    $url = (string) $action['target_url'];
+                }
+            }
+            if (!AISEO_Utils::should_stay_noindex(0, $url)) {
+                continue;
+            }
+            $this->update_fix((int) $row->id, array(
+                'status' => 'rejected',
+                'last_error' => $note
+            ));
+            if (!empty($row->issue_id)) {
+                $this->update_issue((int) $row->issue_id, array(
+                    'status' => 'ignored',
+                    'recommended_fix_type' => 'NO_ACTION'
+                ));
+            }
+        }
+    }
+
     public function get_issue_counts() {
+        $this->retire_utility_noindex_fixes();
         $this->close_issues_with_applied_fixes();
         $table = $this->table('aiseo_issues');
         $rows = $this->wpdb->get_results($this->wpdb->prepare('SELECT status, COUNT(*) AS c FROM %i GROUP BY status', $table));
@@ -203,6 +274,7 @@ class AISEO_DB {
     }
 
     public function get_open_issues($limit = 500) {
+        $this->retire_utility_noindex_fixes();
         $this->close_issues_with_applied_fixes();
         $table = $this->table('aiseo_issues');
         $limit = (int) $limit;
@@ -214,6 +286,7 @@ class AISEO_DB {
     }
 
     public function get_issues_filtered($statuses, $types, $limit) {
+        $this->retire_utility_noindex_fixes();
         $this->close_issues_with_applied_fixes();
         $table = $this->table('aiseo_issues');
         $limit = max(1, min(100, (int) $limit));
@@ -439,6 +512,7 @@ class AISEO_DB {
     }
 
     public function get_recent_fixes($limit = 20) {
+        $this->retire_utility_noindex_fixes();
         $fixes = $this->table('aiseo_fixes');
         $issues = $this->table('aiseo_issues');
         $limit = (int) $limit;

@@ -3,7 +3,7 @@
  * Plugin Name: AI SEO AutoFix
  * Plugin URI: https://github.com/mhkxx2/AISEO
  * Description: Find and fix Google Search Console SEO issues in WordPress. Yoast compatible, with AI content and an MCP connector for Cursor, Claude, Codex, Grok, and Antigravity.
- * Version: 0.1.32
+ * Version: 0.1.33
  * Author: Mudassar Hussain
  * Author URI: https://mudassar.net/
  * Update URI: https://github.com/mhkxx2/AISEO
@@ -19,7 +19,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('AISEO_AUTOFIX_VERSION', '0.1.32');
+define('AISEO_AUTOFIX_VERSION', '0.1.33');
 if (!defined('AISEO_GITHUB_REPO')) {
     define('AISEO_GITHUB_REPO', 'mhkxx2/AISEO');
 }

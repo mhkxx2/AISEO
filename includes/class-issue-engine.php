@@ -2095,7 +2095,7 @@ class AISEO_Issue_Engine {
             $word_count = isset($wp_context['content_word_count']) ? (int) $wp_context['content_word_count'] : 0;
             $internal_links = $post_id > 0 ? $this->count_internal_inbound_links($post_id, $url) : 0;
 
-            if ($has_noindex && $intent === 'index') {
+            if ($has_noindex && $intent === 'index' && !AISEO_Utils::should_stay_noindex($post_id, $url)) {
                 $result['issue_type'] = 'ACCIDENTAL_NOINDEX';
                 $result['severity'] = 3;
                 $result['recommended']['primary_fix_type'] = 'NOINDEX_TO_INDEX';
@@ -2536,7 +2536,8 @@ class AISEO_Issue_Engine {
         // Accidental noindex
         $robots = isset($wp_context['robots_meta_current']) ? (array) $wp_context['robots_meta_current'] : array();
         $has_noindex = in_array('noindex', $robots, true);
-        if ($has_noindex && $intent === 'index') {
+        $intent_post_id = isset($wp_context['post_id']) ? (int) $wp_context['post_id'] : 0;
+        if ($has_noindex && $intent === 'index' && !AISEO_Utils::should_stay_noindex($intent_post_id, $url)) {
             $result['issue_type'] = 'ACCIDENTAL_NOINDEX';
             $result['severity'] = 3;
             $result['recommended']['primary_fix_type'] = 'NOINDEX_TO_INDEX';
@@ -3470,6 +3471,15 @@ class AISEO_Issue_Engine {
         }
 
         if (strpos($indexing_l, 'noindex') !== false) {
+            $target_url = '';
+            if (isset($analysis['recommended']['action']['target_url'])) {
+                $target_url = (string) $analysis['recommended']['action']['target_url'];
+            }
+            if (AISEO_Utils::should_stay_noindex(0, $target_url)) {
+                $analysis['recommended']['primary_fix_type'] = 'NO_ACTION';
+                $analysis['recommended']['apply_mode'] = 'NO_ACTION';
+                return $analysis;
+            }
             $analysis['issue_type'] = 'ACCIDENTAL_NOINDEX';
             $analysis['severity'] = 3;
             $analysis['recommended']['primary_fix_type'] = 'NOINDEX_TO_INDEX';
@@ -3521,6 +3531,9 @@ class AISEO_Issue_Engine {
             if ($post && $post->post_status === 'publish') {
                 $indexable_types = array('post', 'page', 'product');
                 $context['is_indexable_intent'] = in_array($post->post_type, $indexable_types, true) ? 'index' : 'noindex';
+            }
+            if (AISEO_Utils::should_stay_noindex($post_id, $url)) {
+                $context['is_indexable_intent'] = 'noindex';
             }
             $canonical_override = '';
             if (AISEO_Utils::is_yoast_active()) {
@@ -6316,6 +6329,9 @@ class AISEO_Issue_Engine {
         }
 
         if ($fix_type === 'NOINDEX_TO_INDEX') {
+            if (AISEO_Utils::should_stay_noindex($clean['post_id'], $clean['target_url'])) {
+                return array();
+            }
             $clean['robots_change'] = array('add' => array('index'), 'remove' => array('noindex'));
             return $clean;
         }
